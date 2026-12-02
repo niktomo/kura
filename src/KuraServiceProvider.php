@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Kura\Console\RebuildCommand;
 use Kura\Console\TokenCommand;
+use Kura\Contracts\PaginatorFactoryInterface;
 use Kura\Contracts\VersionResolverInterface;
 use Kura\Http\Batch\BatchFinderInterface;
 use Kura\Http\Batch\LaravelBatchFinder;
@@ -20,6 +21,7 @@ use Kura\Http\Middleware\KuraAuthMiddleware;
 use Kura\Jobs\RebuildCacheJob;
 use Kura\Loader\CsvLoader;
 use Kura\Loader\CsvVersionResolver;
+use Kura\Pagination\LaravelPaginatorFactory;
 use Kura\Store\ApcuStore;
 use Kura\Store\StoreInterface;
 use Kura\Version\CachedVersionResolver;
@@ -35,6 +37,7 @@ class KuraServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/kura.php', 'kura');
 
         $this->app->bind(BatchFinderInterface::class, LaravelBatchFinder::class);
+        $this->app->singletonIf(PaginatorFactoryInterface::class, LaravelPaginatorFactory::class);
 
         $this->app->singleton(StoreInterface::class, static fn (Application $app): StoreInterface => new ApcuStore(
             $app->make(KuraConfig::class)->string('kura.prefix', 'kura'),
@@ -75,6 +78,7 @@ class KuraServiceProvider extends ServiceProvider
                 lockTtl: $config->integer('kura.lock_ttl', 60),
                 rebuildDispatcher: $this->buildRebuildDispatcher($config),
                 tableConfigs: $config->tableTtls(),
+                paginators: $app->make(PaginatorFactoryInterface::class),
             );
         });
     }

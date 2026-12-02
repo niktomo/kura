@@ -344,6 +344,8 @@ Kura implements ~99 methods from Laravel's QueryBuilder. For the complete list, 
 
 `orderBy`, `orderByDesc`, `latest`, `oldest`, `inRandomOrder`, `limit`, `offset`, `paginate`, `simplePaginate`
 
+`paginate()` and `simplePaginate()` are typed with Laravel's pagination interfaces (`Illuminate\Contracts\Pagination\LengthAwarePaginator` / `Paginator`). Inside Laravel they return Laravel's paginators, which take the current page and URL from the request.
+
 ### RETRIEVAL / AGGREGATES
 
 `get`, `first`, `find`, `sole`, `value`, `pluck`, `cursor`, `count`, `min`, `max`, `sum`, `avg`, `exists`
@@ -373,6 +375,7 @@ Kura is intentionally narrow in scope. Two operations are central: **QueryBuilde
 |---|---|
 | Data source | Implement `LoaderInterface` (5 methods: `load`, `columns`, `indexes`, `primaryKey`, `version`) |
 | Version resolution | Bind `VersionResolverInterface` in the service container |
+| Pagination | Bind `PaginatorFactoryInterface` in the service container (default: `LaravelPaginatorFactory`) |
 | Rebuild dispatch | `strategy: callback` with a `\Closure(\Kura\CacheRepository): void` |
 | Per-table TTL | `tables` key in `config/kura.php` |
 
@@ -385,6 +388,10 @@ Kura is intentionally narrow in scope. Two operations are central: **QueryBuilde
 | Self-healing is always active | Triggered automatically on missing `pks` key; cannot be disabled |
 | Index types: unique, non-unique, composite | Declared by the Loader; no runtime registration API |
 | QueryBuilder join / raw / cross-table subquery methods excluded | These have no meaning over in-memory flat data; closure-based condition grouping within a single table is supported |
+
+### Layer boundary
+
+The engine (store, indexes, queries, CSV loading) does not use Laravel's concrete classes — only its interfaces (`Illuminate\Contracts`). The classes that integrate with Laravel (service provider, configuration, facade, commands, warm endpoint, jobs, Eloquent / query builder / database loaders, `LaravelPaginatorFactory`) are listed in `deptrac.yaml`. CI checks the boundary with [deptrac](https://github.com/qossmic/deptrac) (`composer deptrac`).
 
 See [Design Constraints](docs/design-constraints.md) for extension patterns, memory model details, and contribution rules.
 

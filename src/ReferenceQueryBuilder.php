@@ -7,6 +7,7 @@ namespace Kura;
 use Kura\Concerns\BuildsOrderAndPagination;
 use Kura\Concerns\BuildsWhereConditions;
 use Kura\Concerns\ExecutesQueries;
+use Kura\Contracts\PaginatorFactoryInterface;
 use Kura\Contracts\ReferenceQueryBuilderInterface;
 use Kura\Support\CompositeKey;
 
@@ -68,6 +69,7 @@ class ReferenceQueryBuilder implements ReferenceQueryBuilderInterface
         protected readonly string $table,
         protected readonly CacheRepository $repository,
         ?CacheProcessor $processor = null,
+        protected readonly ?PaginatorFactoryInterface $paginators = null,
     ) {
         $this->primaryKey = $repository->primaryKey();
         $this->processor = $processor ?? new CacheProcessor($repository, $repository->store());

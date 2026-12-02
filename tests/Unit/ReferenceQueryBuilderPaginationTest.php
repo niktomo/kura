@@ -7,6 +7,7 @@ namespace Kura\Tests\Unit;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
 use Kura\CacheRepository;
+use Kura\Pagination\LaravelPaginatorFactory;
 use Kura\ReferenceQueryBuilder;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
@@ -14,7 +15,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * paginate() and simplePaginate() over ten cached users.
+ * paginate() and simplePaginate() over ten cached users, with Laravel's paginators (LaravelPaginatorFactory).
  */
 class ReferenceQueryBuilderPaginationTest extends TestCase
 {
@@ -56,6 +57,7 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
         return new ReferenceQueryBuilder(
             table: 'users',
             repository: $repository,
+            paginators: new LaravelPaginatorFactory,
         );
     }
 

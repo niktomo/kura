@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Kura\Contracts;
 
-use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Pagination\Paginator;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Pagination\Paginator;
 
 /**
  * Contract for the in-memory reference-data query builder.

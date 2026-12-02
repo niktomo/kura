@@ -53,5 +53,9 @@ jobs:
         run: vendor/bin/phpstan analyse --memory-limit=512M
         if: matrix.php == '8.4'
 
+      - name: Run Deptrac
+        run: vendor/bin/deptrac analyse --no-progress
+        if: matrix.php == '8.4'
+
       - name: Run PHPUnit
         run: vendor/bin/phpunit

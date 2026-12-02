@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-02
+
+### Changed (BREAKING)
+- `paginate()` and `simplePaginate()` (on `ReferenceQueryBuilder`, `ReferenceQueryBuilderInterface` and the `Kura` facade) now declare Laravel's pagination interfaces as their return types: `Illuminate\Contracts\Pagination\LengthAwarePaginator` and `Illuminate\Contracts\Pagination\Paginator`. Inside Laravel the returned objects are still `Illuminate\Pagination\LengthAwarePaginator` / `Paginator`, so runtime behaviour is unchanged; only static analysis sees the narrower type. Methods outside the interfaces, such as `links()` (use `render()`), `through()` and `toArray()`, are no longer visible to static analysis.
+- `ReferenceQueryBuilder` built by hand (not through `KuraManager`) needs a `paginators:` argument before `paginate()` / `simplePaginate()` can be called; without one they throw `LogicException` naming `PaginatorFactoryInterface`.
+
+### Added
+- `Kura\Contracts\PaginatorFactoryInterface` builds the paginators and resolves the current page. The service provider binds `Kura\Pagination\LaravelPaginatorFactory` (Laravel's paginators, current page and path from the request); bind another implementation in the container to change it. `KuraManager` and `ReferenceQueryBuilder` take it as an optional `paginators:` argument.
+
+### Changed
+- CI checks the layer boundary with deptrac (`composer deptrac`, rules in `deptrac.yaml`): the engine must not use Laravel's concrete classes (`Illuminate\Contracts` interfaces are allowed) or the classes that integrate with Laravel. Pagination was the only part of the engine that used them. README (en/ja) describes the boundary and the new extension point.
+
 ## [0.10.0] - 2026-12-02
 
 Includes the fixes released in 0.9.2.
@@ -150,7 +162,8 @@ Initial release.
 - Partial AND index resolution — skips non-indexable AND conditions rather than abandoning index use entirely
 - `orderBy` double-fetch eliminated — `idsMap` passed to cursor for inline consistency check
 
-[Unreleased]: https://github.com/niktomo/kura/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/niktomo/kura/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/niktomo/kura/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/niktomo/kura/compare/v0.9.1...v0.10.0
 [0.9.2]: https://github.com/niktomo/kura/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/niktomo/kura/compare/v0.9.0...v0.9.1

@@ -344,6 +344,8 @@ Kura は Laravel QueryBuilder の約99メソッドを実装しています。完
 
 `orderBy`, `orderByDesc`, `latest`, `oldest`, `inRandomOrder`, `limit`, `offset`, `paginate`, `simplePaginate`
 
+`paginate()` と `simplePaginate()` の返り値は、Laravel のページネーションのインターフェース（`Illuminate\Contracts\Pagination\LengthAwarePaginator` / `Paginator`）で型付けしています。Laravel の中では Laravel のページネーターを返し、現在のページと URL はリクエストから取ります。
+
 ### 取得 / 集計
 
 `get`, `first`, `find`, `sole`, `value`, `pluck`, `cursor`, `count`, `min`, `max`, `sum`, `avg`, `exists`
@@ -373,6 +375,7 @@ Kura のスコープは意図的に絞られています。中心となる操作
 |---|---|
 | データソース | `LoaderInterface` を実装（`load`, `columns`, `indexes`, `primaryKey`, `version` の5メソッド） |
 | バージョン解決 | サービスコンテナで `VersionResolverInterface` を bind し直す |
+| ページネーション | サービスコンテナで `PaginatorFactoryInterface` を bind し直す（既定は `LaravelPaginatorFactory`） |
 | Rebuild のディスパッチ | `strategy: callback` に `\Closure(\Kura\CacheRepository): void` を設定 |
 | テーブル単位の TTL | `config/kura.php` の `tables` セクション |
 
@@ -385,6 +388,10 @@ Kura のスコープは意図的に絞られています。中心となる操作
 | Self-Healing は常に有効 | `pks` キーの消失で自動トリガー。無効化はできない |
 | インデックス種別: unique / non-unique / composite | Loader が宣言。ランタイムでの追加登録 API はない |
 | join / raw / クロステーブルのサブクエリ系メソッドは対象外 | インメモリのフラットデータに対しては意味をなさない。同一テーブル内の条件グルーピングを行うクロージャーは対応している |
+
+### 層の境界
+
+エンジン（ストア・インデックス・問い合わせ・CSV の読み込み）は、Laravel の具象クラスを使わず、インターフェース（`Illuminate\Contracts`）だけを使います。Laravel と連携するクラス（サービスプロバイダ・設定・Facade・コマンド・warm エンドポイント・ジョブ・Eloquent / QueryBuilder / DB の Loader・`LaravelPaginatorFactory`）は `deptrac.yaml` に列挙しています。CI では [deptrac](https://github.com/qossmic/deptrac) でこの境界を検査しています（`composer deptrac`）。
 
 詳細な拡張パターン・メモリモデル・コントリビューション規約は [設計制約](docs/design-constraints-ja.md) を参照してください。
 
