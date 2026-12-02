@@ -28,9 +28,9 @@ Kura は APCu（インプロセスメモリ）をバックエンドとする Que
 
 ## 要件
 
-- PHP 8.3 / 8.4（8.5 以降も動作する見込み）
+- PHP ^8.3（8.3 / 8.4 / 8.5 / 8.6 でテスト済み）
 - Laravel ^13.0
-- APCu 拡張 (`pecl install apcu`)
+- APCu 拡張 (`pecl install apcu`)。PHP 8.6 では APCu の最新リリース 5.1.28 がビルドできません。8.6 対応のリリースが出るまでは [master ブランチ](https://github.com/krakjoe/apcu) からビルドしてください。
 
 > **Laravel Octane は現在非対応です。** 永続プロセスで必要なリクエスト境界でのステートリセット（バージョンリゾルバー・オーバーライド）が未実装です。Octane 対応は v1.0 で予定しています。
 
