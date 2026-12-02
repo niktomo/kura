@@ -37,6 +37,10 @@ jobs:
           extensions: ${{ matrix.apcu || 'apcu' }}
           ini-values: apc.enable_cli=1
           coverage: none
+        env:
+          # setup-php 2.40.0 cannot build an extension from git on bash 5.3 (ubuntu 26.04) unless
+          # its sub directory is given: it runs `cd ""`. Fixed upstream in 7542bc9, not yet released.
+          APCU_PATH: .
 
       - name: Install dependencies
         run: composer update --prefer-dist --no-interaction
