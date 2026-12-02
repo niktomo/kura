@@ -30,11 +30,13 @@ class WarmControllerTest extends TestCase
         ['id' => 2, 'name' => 'Widget B', 'price' => 200],
     ];
 
+    #[\Override]
     protected function getPackageProviders($app): array
     {
         return [KuraServiceProvider::class];
     }
 
+    #[\Override]
     protected function defineEnvironment($app): void
     {
         $this->store = new ArrayStore;
@@ -46,6 +48,7 @@ class WarmControllerTest extends TestCase
         $app['config']->set('kura.version.csv_path', __DIR__.'/../Support/versions.csv');
     }
 
+    #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
@@ -193,11 +196,9 @@ class WarmControllerTest extends TestCase
         $response->assertJsonPath('message', 'Rebuild dispatched.');
         $response->assertJsonPath('tables.products.status', 'dispatched');
 
-        Bus::assertBatched(function (PendingBatch $batch): bool {
-            return count($batch->jobs) === 1
-                && $batch->jobs[0] instanceof RebuildCacheJob
-                && $batch->jobs[0]->table === 'products';
-        });
+        Bus::assertBatched(static fn (PendingBatch $batch): bool => count($batch->jobs) === 1
+            && $batch->jobs[0] instanceof RebuildCacheJob
+            && $batch->jobs[0]->table === 'products');
     }
 
     public function test_warm_queue_strategy_applies_connection_and_queue_config_to_each_job(): void
@@ -241,10 +242,8 @@ class WarmControllerTest extends TestCase
         // Then: 202 and dispatched job carries the version
         $response->assertStatus(202);
 
-        Bus::assertBatched(function (PendingBatch $batch): bool {
-            return $batch->jobs[0] instanceof RebuildCacheJob
-                && $batch->jobs[0]->version === 'v2.0.0';
-        });
+        Bus::assertBatched(static fn (PendingBatch $batch): bool => $batch->jobs[0] instanceof RebuildCacheJob
+            && $batch->jobs[0]->version === 'v2.0.0');
     }
 
     public function test_warm_queue_strategy_dispatches_one_job_per_registered_table(): void
@@ -270,9 +269,7 @@ class WarmControllerTest extends TestCase
         // Then: 202 and batch has 2 jobs (products + categories)
         $response->assertStatus(202);
 
-        Bus::assertBatched(function (PendingBatch $batch): bool {
-            return count($batch->jobs) === 2;
-        });
+        Bus::assertBatched(static fn (PendingBatch $batch): bool => count($batch->jobs) === 2);
     }
 
     public function test_warm_returns_500_when_job_batches_table_is_missing(): void

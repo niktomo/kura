@@ -22,11 +22,13 @@ class RebuildCommandTest extends TestCase
 {
     private ArrayStore $store;
 
+    #[\Override]
     protected function getPackageProviders($app): array
     {
         return [KuraServiceProvider::class];
     }
 
+    #[\Override]
     protected function defineEnvironment($app): void
     {
         $this->store = new ArrayStore;
@@ -169,6 +171,7 @@ class RebuildCommandTest extends TestCase
 
         $failingLoader = new class implements LoaderInterface
         {
+            #[\Override]
             public function load(): \Generator
             {
                 throw new \RuntimeException('DB connection failed');
@@ -176,22 +179,26 @@ class RebuildCommandTest extends TestCase
             }
 
             /** @return array<string, string> */
+            #[\Override]
             public function columns(): array
             {
                 return [];
             }
 
             /** @return list<array{columns: list<string>, unique: bool}> */
+            #[\Override]
             public function indexes(): array
             {
                 return [];
             }
 
+            #[\Override]
             public function primaryKey(): string
             {
                 return 'id';
             }
 
+            #[\Override]
             public function version(): string
             {
                 return 'v1';

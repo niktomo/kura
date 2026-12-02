@@ -14,21 +14,21 @@ use Kura\Store\StoreInterface;
  * Returns null when the condition cannot be resolved via index (full scan needed).
  * Returns list<int|string> when IDs were successfully resolved.
  */
-final class IndexResolver
+final readonly class IndexResolver
 {
     /** @var array<string, true> */
-    private readonly array $indexedColumnsMap;
+    private array $indexedColumnsMap;
 
     /**
      * @param  array<string, true>  $indexedColumns  set of indexed column names
      * @param  list<string>  $compositeNames  composite index names (e.g. 'country|type')
      */
     public function __construct(
-        private readonly StoreInterface $store,
-        private readonly string $table,
-        private readonly string $version,
+        private StoreInterface $store,
+        private string $table,
+        private string $version,
         array $indexedColumns,
-        private readonly array $compositeNames,
+        private array $compositeNames,
     ) {
         $this->indexedColumnsMap = $indexedColumns;
     }
@@ -163,7 +163,7 @@ final class IndexResolver
             } elseif ($type === 'in' && ! $where['not']) {
                 /** @var string $column */
                 $column = $where['column'];
-                $colValues[$column] = array_map('strval', $where['values']);
+                $colValues[$column] = array_map(strval(...), $where['values']);
             } else {
                 return null;
             }
@@ -280,7 +280,7 @@ final class IndexResolver
         /** @var array<int|string, true> $idSet */
         $idSet = [];
         foreach ($where['tuples'] as $tuple) {
-            $key = implode('|', array_map('strval', $tuple));
+            $key = implode('|', array_map(strval(...), $tuple));
             foreach ($map[$key] ?? [] as $id) {
                 $idSet[$id] = true;
             }

@@ -52,6 +52,7 @@ class ReferenceQueryBuilderKuraExtensionsTest extends TestCase
         ['id' => 5, 'label' => 'E', 'low' => 27, 'high' => 27],
     ];
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->store = new ArrayStore;

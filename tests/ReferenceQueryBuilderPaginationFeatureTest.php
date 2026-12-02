@@ -36,6 +36,7 @@ class ReferenceQueryBuilderPaginationFeatureTest extends TestCase
         ['id' => 10, 'name' => 'Judy',    'country' => 'US'],
     ];
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->store = new ArrayStore;

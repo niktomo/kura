@@ -68,6 +68,7 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         ['id' => 5, 'value' => 45, 'min' => 50, 'max' => 70],
     ];
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->store = new ArrayStore;

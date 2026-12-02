@@ -11,6 +11,7 @@ class ArrayStoreTest extends TestCase
 
     private string $version = 'v1';
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->store = new ArrayStore;

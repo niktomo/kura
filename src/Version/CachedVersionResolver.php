@@ -32,6 +32,7 @@ final class CachedVersionResolver implements VersionResolverInterface
         private readonly bool $useApcu = true,
     ) {}
 
+    #[\Override]
     public function resolve(): ?string
     {
         // PHP var: pin version for this request

@@ -12,6 +12,7 @@ class CacheRepositoryTest extends TestCase
 {
     private ArrayStore $store;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->store = new ArrayStore;
@@ -333,28 +334,33 @@ class CacheRepositoryTest extends TestCase
     {
         $failingLoader = new class implements LoaderInterface
         {
+            #[\Override]
             public function load(): \Generator
             {
                 throw new \RuntimeException('DB connection failed');
             }
 
             /** @return array<string, string> */
+            #[\Override]
             public function columns(): array
             {
                 return [];
             }
 
             /** @return list<array{columns: list<string>, unique: bool}> */
+            #[\Override]
             public function indexes(): array
             {
                 return [];
             }
 
+            #[\Override]
             public function primaryKey(): string
             {
                 return 'id';
             }
 
+            #[\Override]
             public function version(): string
             {
                 return 'v1';

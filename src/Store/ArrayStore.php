@@ -26,6 +26,7 @@ class ArrayStore implements StoreInterface
     // PKs
     // -------------------------------------------------------------------------
 
+    #[\Override]
     public function getPks(string $table, string $version): array|false
     {
         $key = "{$table}:{$version}:pks";
@@ -33,6 +34,7 @@ class ArrayStore implements StoreInterface
         return $this->pks[$key] ?? false;
     }
 
+    #[\Override]
     public function putPks(string $table, string $version, array $pks, int $ttl): void
     {
         $key = "{$table}:{$version}:pks";
@@ -44,6 +46,7 @@ class ArrayStore implements StoreInterface
     // -------------------------------------------------------------------------
 
     /** @return array<string, mixed>|false */
+    #[\Override]
     public function getRecord(string $table, string $version, int|string $id): array|false
     {
         $key = "{$table}:{$version}";
@@ -52,6 +55,7 @@ class ArrayStore implements StoreInterface
     }
 
     /** @param array<string, mixed> $record */
+    #[\Override]
     public function putRecord(string $table, string $version, int|string $id, array $record, int $ttl): void
     {
         $key = "{$table}:{$version}";
@@ -65,6 +69,7 @@ class ArrayStore implements StoreInterface
     /**
      * @return list<array{mixed, list<int|string>}>|false
      */
+    #[\Override]
     public function getIndex(string $table, string $version, string $column): array|false
     {
         $key = "{$table}:{$version}:idx:{$column}";
@@ -75,6 +80,7 @@ class ArrayStore implements StoreInterface
     /**
      * @param  list<array{mixed, list<int|string>}>  $entries
      */
+    #[\Override]
     public function putIndex(string $table, string $version, string $column, array $entries, int $ttl): void
     {
         $key = "{$table}:{$version}:idx:{$column}";
@@ -86,6 +92,7 @@ class ArrayStore implements StoreInterface
     // -------------------------------------------------------------------------
 
     /** @return array<string, list<int|string>>|false */
+    #[\Override]
     public function getCompositeIndex(string $table, string $version, string $name): array|false
     {
         $key = "{$table}:{$version}:cidx:{$name}";
@@ -94,6 +101,7 @@ class ArrayStore implements StoreInterface
     }
 
     /** @param array<string, list<int|string>> $map */
+    #[\Override]
     public function putCompositeIndex(string $table, string $version, string $name, array $map, int $ttl): void
     {
         $key = "{$table}:{$version}:cidx:{$name}";
@@ -104,6 +112,7 @@ class ArrayStore implements StoreInterface
     // Lock
     // -------------------------------------------------------------------------
 
+    #[\Override]
     public function acquireLock(string $table, int $ttl): bool
     {
         $key = "{$table}:lock";
@@ -115,6 +124,7 @@ class ArrayStore implements StoreInterface
         return true;
     }
 
+    #[\Override]
     public function isLocked(string $table): bool
     {
         return isset($this->locks["{$table}:lock"]);
@@ -123,6 +133,7 @@ class ArrayStore implements StoreInterface
     /**
      * Release the lock for a table (test helper).
      */
+    #[\Override]
     public function releaseLock(string $table): void
     {
         unset($this->locks["{$table}:lock"]);
@@ -132,6 +143,7 @@ class ArrayStore implements StoreInterface
     // Flush
     // -------------------------------------------------------------------------
 
+    #[\Override]
     public function flush(string $table, string $version): void
     {
         $prefix = "{$table}:{$version}";

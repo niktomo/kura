@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Bus;
 
 final class LaravelBatchFinder implements BatchFinderInterface
 {
+    #[\Override]
     public function find(string $batchId): ?BatchSummary
     {
         $batch = Bus::findBatch($batchId);

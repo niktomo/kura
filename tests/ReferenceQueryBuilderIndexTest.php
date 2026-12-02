@@ -27,6 +27,7 @@ class ReferenceQueryBuilderIndexTest extends TestCase
         ['id' => 4, 'email' => 'dave@example.com',  'status' => 'active',   'country' => 'US'],
     ];
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->store = new ArrayStore;

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - Unreleased
+
+### Changed (BREAKING)
+- Minimum PHP version raised from 8.2 to **8.3**. Laravel 11 / 12 / 13 remain supported. Users on PHP 8.2 should stay on `0.9.*`.
+- `CsvLoader`, `EloquentLoader`, `QueryBuilderLoader`, `CsvVersionResolver`, `DatabaseVersionResolver`, `IndexBuilder` and `IndexResolver` are now `final readonly class`. Constructors, public methods and behaviour are unchanged; dynamic properties can no longer be attached to their instances.
+
+### Changed
+- Methods that implement an interface or override a parent method carry `#[\Override]`. PHPStan's `checkMissingOverrideMethodAttribute` is enabled so a missing attribute fails CI.
+- PHPStan no longer pins `phpVersion: 80400`; it now reads the minimum version from `composer.json`, so syntax newer than the lowest supported PHP is reported.
+- Modernised idioms: `??=`, first-class callables (`strval(...)`), `static fn` arrow functions, and `CacheProcessor::$rebuildDispatcher` is now `readonly`.
+- CI: the Laravel 11 job runs on PHP 8.3 instead of 8.2.
+- README (en/ja): requirements and badge updated to PHP 8.3+.
+
 ## [0.1.0] - 2026-03-20
 
 Initial release.

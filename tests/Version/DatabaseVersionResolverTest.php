@@ -19,16 +19,19 @@ class DatabaseVersionResolverTest extends TestCase
 {
     use RefreshDatabase;
 
+    #[\Override]
     protected function getPackageProviders($app): array
     {
         return [KuraServiceProvider::class];
     }
 
+    #[\Override]
     protected function defineDatabaseMigrations(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/migrations');
     }
 
+    #[\Override]
     protected function defineEnvironment($app): void
     {
         $app['config']->set('database.default', 'testing');

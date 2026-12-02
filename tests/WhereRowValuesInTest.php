@@ -34,6 +34,7 @@ class WhereRowValuesInTest extends TestCase
         ['id' => 5, 'user_id' => 3, 'item_id' => 30, 'qty' => 1],
     ];
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->store = new ArrayStore;

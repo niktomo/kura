@@ -24,11 +24,13 @@ class DatabaseLoaderTest extends TestCase
 {
     private string $tmpDir;
 
+    #[\Override]
     protected function getPackageProviders($app): array
     {
         return [KuraServiceProvider::class];
     }
 
+    #[\Override]
     protected function defineEnvironment($app): void
     {
         $app->singleton(StoreInterface::class, fn () => new ArrayStore);
@@ -41,6 +43,7 @@ class DatabaseLoaderTest extends TestCase
         ]);
     }
 
+    #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
@@ -73,6 +76,7 @@ class DatabaseLoaderTest extends TestCase
         ]);
     }
 
+    #[\Override]
     protected function tearDown(): void
     {
         parent::tearDown();

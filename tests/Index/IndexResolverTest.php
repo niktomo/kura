@@ -22,6 +22,7 @@ class IndexResolverTest extends TestCase
     /** @var array<string, true> */
     private array $defaultIndexedColumns;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->store = new ArrayStore;

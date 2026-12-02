@@ -119,13 +119,11 @@ class KuraManager
      */
     public function processor(string $table): CacheProcessor
     {
-        if (! isset($this->processors[$table])) {
-            $this->processors[$table] = new CacheProcessor(
-                repository: $this->repository($table),
-                store: $this->store,
-                rebuildDispatcher: $this->rebuildDispatcher,
-            );
-        }
+        $this->processors[$table] ??= new CacheProcessor(
+            repository: $this->repository($table),
+            store: $this->store,
+            rebuildDispatcher: $this->rebuildDispatcher,
+        );
 
         return $this->processors[$table];
     }

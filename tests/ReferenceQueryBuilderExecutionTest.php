@@ -32,6 +32,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         ['id' => 5, 'name' => 'Eve',   'age' => 28, 'score' => 78, 'country' => 'UK'],
     ];
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->store = new ArrayStore;

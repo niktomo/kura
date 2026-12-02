@@ -21,16 +21,19 @@ use Orchestra\Testbench\TestCase;
  */
 class KuraIntegrationTest extends TestCase
 {
+    #[\Override]
     protected function getPackageProviders($app): array
     {
         return [KuraServiceProvider::class];
     }
 
+    #[\Override]
     protected function getPackageAliases($app): array
     {
         return ['Kura' => Kura::class];
     }
 
+    #[\Override]
     protected function defineEnvironment($app): void
     {
         // Use ArrayStore instead of ApcuStore for testing

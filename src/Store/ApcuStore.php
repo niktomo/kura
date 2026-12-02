@@ -41,11 +41,13 @@ class ApcuStore implements StoreInterface
     // StoreInterface — PKs
     // -------------------------------------------------------------------------
 
+    #[\Override]
     public function getPks(string $table, string $version): array|false
     {
         return apcu_fetch($this->pksKey($table, $version));
     }
 
+    #[\Override]
     public function putPks(string $table, string $version, array $pks, int $ttl): void
     {
         apcu_store($this->pksKey($table, $version), $pks, $ttl);
@@ -56,12 +58,14 @@ class ApcuStore implements StoreInterface
     // -------------------------------------------------------------------------
 
     /** @return array<string, mixed>|false */
+    #[\Override]
     public function getRecord(string $table, string $version, int|string $id): array|false
     {
         return apcu_fetch($this->recordKey($table, $version, $id));
     }
 
     /** @param array<string, mixed> $record */
+    #[\Override]
     public function putRecord(string $table, string $version, int|string $id, array $record, int $ttl): void
     {
         apcu_store($this->recordKey($table, $version, $id), $record, $ttl);
@@ -74,6 +78,7 @@ class ApcuStore implements StoreInterface
     /**
      * @return list<array{mixed, list<int|string>}>|false
      */
+    #[\Override]
     public function getIndex(string $table, string $version, string $column): array|false
     {
         return apcu_fetch($this->indexKey($table, $version, $column));
@@ -82,6 +87,7 @@ class ApcuStore implements StoreInterface
     /**
      * @param  list<array{mixed, list<int|string>}>  $entries
      */
+    #[\Override]
     public function putIndex(string $table, string $version, string $column, array $entries, int $ttl): void
     {
         apcu_store($this->indexKey($table, $version, $column), $entries, $ttl);
@@ -92,12 +98,14 @@ class ApcuStore implements StoreInterface
     // -------------------------------------------------------------------------
 
     /** @return array<string, list<int|string>>|false */
+    #[\Override]
     public function getCompositeIndex(string $table, string $version, string $name): array|false
     {
         return apcu_fetch($this->compositeIndexKey($table, $version, $name));
     }
 
     /** @param array<string, list<int|string>> $map */
+    #[\Override]
     public function putCompositeIndex(string $table, string $version, string $name, array $map, int $ttl): void
     {
         apcu_store($this->compositeIndexKey($table, $version, $name), $map, $ttl);
@@ -107,16 +115,19 @@ class ApcuStore implements StoreInterface
     // StoreInterface — Lock
     // -------------------------------------------------------------------------
 
+    #[\Override]
     public function acquireLock(string $table, int $ttl): bool
     {
         return apcu_add($this->lockKey($table), true, $ttl);
     }
 
+    #[\Override]
     public function releaseLock(string $table): void
     {
         apcu_delete($this->lockKey($table));
     }
 
+    #[\Override]
     public function isLocked(string $table): bool
     {
         return apcu_exists($this->lockKey($table));
@@ -126,6 +137,7 @@ class ApcuStore implements StoreInterface
     // StoreInterface — Flush
     // -------------------------------------------------------------------------
 
+    #[\Override]
     public function flush(string $table, string $version): void
     {
         $pattern = '/^'.preg_quote("{$this->prefix}:{$table}:{$version}:", '/').'/';

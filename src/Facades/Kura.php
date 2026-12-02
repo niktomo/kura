@@ -17,6 +17,7 @@ use Kura\KuraManager;
  */
 class Kura extends Facade
 {
+    #[\Override]
     protected static function getFacadeAccessor(): string
     {
         return KuraManager::class;

@@ -29,7 +29,7 @@ use Kura\Support\WhereCompiler;
 class CacheProcessor
 {
     /** @var (\Closure(CacheRepository): void)|null */
-    private ?\Closure $rebuildDispatcher;
+    private readonly ?\Closure $rebuildDispatcher;
 
     /** @var array<string, true>|null lazily derived from Loader::indexes() */
     private ?array $indexedColumnsCache = null;

@@ -12,6 +12,7 @@ class ApcuStoreKeyTest extends TestCase
 {
     private ApcuStore $store;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->store = new ApcuStore(prefix: 'kura');

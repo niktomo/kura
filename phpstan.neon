@@ -3,6 +3,6 @@ parameters:
     paths:
         - src
         - tests
-    phpVersion: 80400
+    checkMissingOverrideMethodAttribute: true
     parallel:
         maximumNumberOfProcesses: 1

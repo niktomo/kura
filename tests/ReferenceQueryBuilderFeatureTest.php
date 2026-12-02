@@ -40,6 +40,7 @@ class ReferenceQueryBuilderFeatureTest extends TestCase
         ['code' => 'UK', 'active' => false, 'region' => 'Europe'],
     ];
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->store = new ArrayStore;

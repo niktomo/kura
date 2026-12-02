@@ -13,10 +13,11 @@ use Kura\Contracts\VersionResolverInterface;
  * Usage:
  *   new StaticVersionResolver('v1.0.0')
  */
-final class StaticVersionResolver implements VersionResolverInterface
+final readonly class StaticVersionResolver implements VersionResolverInterface
 {
-    public function __construct(private readonly string $version) {}
+    public function __construct(private string $version) {}
 
+    #[\Override]
     public function resolve(): string
     {
         return $this->version;

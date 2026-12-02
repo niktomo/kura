@@ -28,12 +28,14 @@ class CsvLoaderTest extends TestCase
 {
     private string $tmpDir;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->tmpDir = sys_get_temp_dir().'/kura_csvloader_test_'.uniqid();
         mkdir($this->tmpDir.'/products', recursive: true);
     }
 
+    #[\Override]
     protected function tearDown(): void
     {
         $this->removeDirectory($this->tmpDir);
@@ -91,6 +93,7 @@ class CsvLoaderTest extends TestCase
         if ($version === null) {
             return new class implements VersionResolverInterface
             {
+                #[\Override]
                 public function resolve(): ?string
                 {
                     return null;

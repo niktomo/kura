@@ -15,15 +15,17 @@ class CsvVersionResolverTest extends TestCase
 {
     private string $tmpDir;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->tmpDir = sys_get_temp_dir().'/kura_version_test_'.uniqid();
         mkdir($this->tmpDir);
     }
 
+    #[\Override]
     protected function tearDown(): void
     {
-        array_map('unlink', glob($this->tmpDir.'/*') ?: []);
+        array_map(unlink(...), glob($this->tmpDir.'/*') ?: []);
         rmdir($this->tmpDir);
     }
 

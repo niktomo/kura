@@ -15,7 +15,7 @@ jobs:
       matrix:
         include:
           # Laravel 11
-          - php: '8.2'
+          - php: '8.3'
             laravel: '11.*'
             testbench: '^9.0'
             phpunit: '^11.0'

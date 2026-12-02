@@ -264,6 +264,7 @@ class CountableLoader implements VersionsLoaderInterface
     /**
      * @return list<array{version: string, activated_at: string}>
      */
+    #[\Override]
     public function loadAll(): array
     {
         $this->callCount++;

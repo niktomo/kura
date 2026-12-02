@@ -7,7 +7,7 @@
 
 [![Tests](https://github.com/niktomo/kura/actions/workflows/tests.yml/badge.svg)](https://github.com/niktomo/kura/actions/workflows/tests.yml)
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/niktomo/kura.svg)](https://packagist.org/packages/niktomo/kura)
-[![PHP Version](https://img.shields.io/badge/php-%5E8.2-blue)](https://www.php.net/)
+[![PHP Version](https://img.shields.io/badge/php-%5E8.3-blue)](https://www.php.net/)
 [![License](https://img.shields.io/github/license/niktomo/kura)](LICENSE)
 
 **Kura**（蔵）は、リファレンスデータを APCu にキャッシュし、**Laravel QueryBuilder 互換の API** で検索できる Laravel パッケージです。
@@ -28,7 +28,7 @@ Kura は APCu（インプロセスメモリ）をバックエンドとする Que
 
 ## 要件
 
-- PHP 8.2 / 8.3 / 8.4（8.5 以降も動作する見込み）
+- PHP 8.3 / 8.4（8.5 以降も動作する見込み）
 - Laravel ^11.0 / ^12.0 / ^13.0
 - APCu 拡張 (`pecl install apcu`)
 

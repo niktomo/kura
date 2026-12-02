@@ -6,6 +6,7 @@ use Psr\Clock\ClockInterface;
 
 final class SystemClock implements ClockInterface
 {
+    #[\Override]
     public function now(): \DateTimeImmutable
     {
         if (defined('LARAVEL_START')) {

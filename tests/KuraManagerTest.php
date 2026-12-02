@@ -16,6 +16,7 @@ class KuraManagerTest extends TestCase
 
     private KuraManager $manager;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->store = new ArrayStore;

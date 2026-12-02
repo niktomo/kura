@@ -25,9 +25,9 @@ use Kura\Contracts\VersionResolverInterface;
  * Version-based data scoping must be handled by the query itself.
  * The resolver is used solely to determine the APCu cache key.
  */
-final class EloquentLoader implements LoaderInterface
+final readonly class EloquentLoader implements LoaderInterface
 {
-    private readonly TableDefinitionReader $definitions;
+    private TableDefinitionReader $definitions;
 
     /**
      * @template TModel of \Illuminate\Database\Eloquent\Model
@@ -35,9 +35,9 @@ final class EloquentLoader implements LoaderInterface
      * @param  Builder<TModel>  $query
      */
     public function __construct(
-        private readonly Builder $query,
+        private Builder $query,
         string $tableDirectory,
-        private readonly VersionResolverInterface $resolver = new StaticVersionResolver('v1'),
+        private VersionResolverInterface $resolver = new StaticVersionResolver('v1'),
     ) {
         $this->definitions = new TableDefinitionReader($tableDirectory);
     }
@@ -45,6 +45,7 @@ final class EloquentLoader implements LoaderInterface
     /**
      * @return \Generator<int, array<string, mixed>>
      */
+    #[\Override]
     public function load(): \Generator
     {
         $index = 0;
@@ -55,22 +56,26 @@ final class EloquentLoader implements LoaderInterface
     }
 
     /** @return array<string, string> */
+    #[\Override]
     public function columns(): array
     {
         return $this->definitions->columns();
     }
 
     /** @return list<array{columns: list<string>, unique: bool}> */
+    #[\Override]
     public function indexes(): array
     {
         return $this->definitions->indexes();
     }
 
+    #[\Override]
     public function primaryKey(): string
     {
         return $this->definitions->primaryKey();
     }
 
+    #[\Override]
     public function version(): string
     {
         return $this->resolver->resolve() ?? '';

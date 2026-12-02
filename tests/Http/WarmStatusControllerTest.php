@@ -21,11 +21,13 @@ class WarmStatusControllerTest extends TestCase
 {
     private FakeBatchFinder $batchFinder;
 
+    #[\Override]
     protected function getPackageProviders($app): array
     {
         return [KuraServiceProvider::class];
     }
 
+    #[\Override]
     protected function defineEnvironment($app): void
     {
         $app->singleton(StoreInterface::class, fn () => new ArrayStore);

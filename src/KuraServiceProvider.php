@@ -26,6 +26,7 @@ use Laravel\Octane\Events\RequestReceived;
 
 class KuraServiceProvider extends ServiceProvider
 {
+    #[\Override]
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/kura.php', 'kura');
@@ -157,12 +158,10 @@ class KuraServiceProvider extends ServiceProvider
 
             $manager->register(
                 $entry,
-                function () use ($tableDir, $resolver): CsvLoader {
-                    return new CsvLoader(
-                        tableDirectory: $tableDir,
-                        resolver: $resolver,
-                    );
-                },
+                static fn (): CsvLoader => new CsvLoader(
+                    tableDirectory: $tableDir,
+                    resolver: $resolver,
+                ),
                 $primaryKey,
             );
         }

@@ -24,11 +24,13 @@ use Orchestra\Testbench\TestCase;
  */
 class KuraServiceProviderTest extends TestCase
 {
+    #[\Override]
     protected function getPackageProviders($app): array
     {
         return [KuraServiceProvider::class];
     }
 
+    #[\Override]
     protected function defineEnvironment($app): void
     {
         $app->singleton(StoreInterface::class, fn () => new ArrayStore);

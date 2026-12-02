@@ -15,6 +15,7 @@ final class FakeBatchFinder implements BatchFinderInterface
         $this->batches[$summary->id] = $summary;
     }
 
+    #[\Override]
     public function find(string $batchId): ?BatchSummary
     {
         return $this->batches[$batchId] ?? null;

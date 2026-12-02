@@ -19,6 +19,7 @@ class ReferenceQueryBuilderFirstCountTest extends TestCase
         ['id' => 3, 'name' => 'Carol', 'status' => 'active'],
     ];
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->store = new ArrayStore;

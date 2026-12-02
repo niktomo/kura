@@ -27,6 +27,7 @@ class CacheProcessorTest extends TestCase
     /** @var list<array<string, mixed>> */
     private array $records;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->store = new ArrayStore;

@@ -21,6 +21,7 @@ class ReferenceQueryBuilderOrderLimitTest extends TestCase
         ['id' => 5, 'name' => 'Eve',   'age' => 28, 'status' => 'active'],
     ];
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->store = new ArrayStore;
