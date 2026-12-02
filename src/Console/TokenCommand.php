@@ -73,7 +73,8 @@ class TokenCommand extends Command
 
         $key = 'KURA_WARM_TOKEN';
 
-        if (str_contains($contents, $key.'=')) {
+        // Only an active line counts: a commented-out line or a key such as OLD_KURA_WARM_TOKEN does not
+        if (preg_match('/^'.preg_quote($key, '/').'=.*$/m', $contents) === 1) {
             // Replace existing value
             $replaced = preg_replace(
                 '/^'.preg_quote($key, '/').'=.*$/m',
