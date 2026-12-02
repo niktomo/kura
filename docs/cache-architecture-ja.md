@@ -590,9 +590,10 @@ APCu は **PHP-FPM のプロセスプール内（または CLI プロセス内�
 
 #### CLI とキューワーカーは別の APCu を持つ
 
-APCu のメモリは 1 つの PHP のプロセス群に属する。php-fpm はワーカー間で共有
-するが、artisan コマンドやキューワーカーは別のプロセスで、自分の APCu を持つ。そこで作ったキャッシュは
-Web サーバーからは見えず、CLI のコマンドの APCu はコマンドが終わると消える。
+APCu のメモリは 1 つの PHP のプロセス群に属する。php-fpm はワーカー間で共有し、Laravel Octane の Swoole と
+FrankenPHP も同じ。RoadRunner はワーカーを 1 つずつ別のプロセスとして起動するので、ワーカーごとに APCu が別に
+なる（README の Laravel Octane の節を参照）。artisan コマンドやキューワーカーも別のプロセスで、自分の APCu を
+持つ。そこで作ったキャッシュは Web サーバーからは見えず、CLI のコマンドの APCu はコマンドが終わると消える。
 そのため、キャッシュは Web サーバーが作る必要がある。必要になったときに作る（`rebuild.strategy = sync` または
 `after_response`）か、warm エンドポイントを通して作らせる（`kura:rebuild` は HTTP でこれを呼ぶ）。
 この理由で Kura にはキューの戦略がない（0.12.0 で削除した）。
@@ -787,7 +788,7 @@ get() / first() — キャッシュミス検知
 - Laravel の `InvokeDeferredCallbacks` ミドルウェアが必要（Laravel 11 以降は既定のミドルウェアに入っている）。
   php-fpm は先にレスポンスを返し（`fastcgi_finish_request()`）、そのあとで実行する。
   レスポンスを先に返せない実行環境では、`sync` と同じくリクエストが rebuild を待つ。
-  Laravel Octane はまだ正式には非対応（README の「要件」を参照）。
+  Laravel Octane では、ワーカーがレスポンスを送ったあとで実行する。
 - artisan コマンドやキューのジョブの中では、Laravel はそれが終わったときに defer した処理を実行する。
   キャッシュはそのプロセス自身の APCu に作られる（`sync` と同じ）。
 
@@ -857,7 +858,7 @@ get() / first() — キャッシュミス検知
 ```
 
 `warm.url` は、`kura:rebuild` を実行するマシンの Web サーバーに届かなければならない。サーバーが
-`http://127.0.0.1` で応答するなら設定は要らない。別のポート（例: `http://127.0.0.1:8000`）や、
+`http://127.0.0.1` で応答するなら設定は要らない。別のポート（Octane なら `http://127.0.0.1:8000`）や、
 ホスト名で振り分けているサーバーでは設定する。`APP_URL` は使わない。ロードバランサーを通ると、別の
 サーバーに届いてそちらを温めることがあるから。
 

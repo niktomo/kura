@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-02
+
+### Added
+- Laravel Octane is supported, and checked in CI on Swoole, FrankenPHP and RoadRunner by an end-to-end run of a Laravel application with Kura under `octane:start` (`tests/E2E/Octane`): a version set for one request does not carry over to the next, the workers read one shared cache, and `sync`, `after_response` and `kura:rebuild` build it. RoadRunner starts every worker as its own process, so each worker has its own APCu and its own cache: it works, but is not recommended (see the README). Swoole and RoadRunner need `apc.enable_cli=1`.
+
+### Fixed
+- `symfony/yaml` `^8.0` is allowed. Kura could not be installed in an application that already had symfony/yaml 8, such as one using Octane with RoadRunner (`spiral/roadrunner-cli`).
+
 ## [0.12.1] - 2026-12-02
 
 ### Fixed
@@ -193,7 +201,8 @@ Initial release.
 - Partial AND index resolution — skips non-indexable AND conditions rather than abandoning index use entirely
 - `orderBy` double-fetch eliminated — `idsMap` passed to cursor for inline consistency check
 
-[Unreleased]: https://github.com/niktomo/kura/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/niktomo/kura/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/niktomo/kura/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/niktomo/kura/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/niktomo/kura/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/niktomo/kura/compare/v0.10.0...v0.11.0

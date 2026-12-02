@@ -4,6 +4,12 @@
 
 Tracking the changes required to support Laravel Octane and guarantee per-request version consistency in all environments.
 
+## Status
+
+- **A, B and C are done** (since 0.9.0): `resetRequestCache()`, `resetForRequest()`, the Octane `RequestReceived` listener, and the container resolver in auto-discover.
+- **Octane is supported** (0.13.0): Swoole, FrankenPHP and RoadRunner are checked in CI by `tests/E2E/Octane` (RoadRunner works with one cache per worker; see the README).
+- **D is open**: `CachedVersionResolver` takes a `ClockInterface`; `DatabaseVersionResolver` and `CsvVersionResolver` do not yet.
+
 ---
 
 ## Problems to solve

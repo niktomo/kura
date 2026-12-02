@@ -1,0 +1,3 @@
+columns:
+  id: int
+  name: string

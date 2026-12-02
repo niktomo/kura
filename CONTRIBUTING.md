@@ -15,6 +15,18 @@ composer format      # Pint (Laravel preset)
 composer check       # test + analyse
 ```
 
+### Laravel Octane の E2E
+
+Laravel アプリに Kura を入れて `octane:start` で動かし、HTTP で外から確かめます（Swoole・FrankenPHP・RoadRunner）。CI でも同じものを動かしています。
+
+```bash
+docker build -t kura-octane -f tests/E2E/Octane/Dockerfile tests/E2E/Octane
+docker run --rm -v "$PWD":/kura kura-octane sh /kura/tests/E2E/Octane/run.sh swoole       # または roadrunner
+
+docker build -t kura-octane-frankenphp -f tests/E2E/Octane/Dockerfile.frankenphp tests/E2E/Octane
+docker run --rm -v "$PWD":/kura kura-octane-frankenphp sh /kura/tests/E2E/Octane/run.sh frankenphp
+```
+
 ## コーディング規約
 
 ### 静的解析

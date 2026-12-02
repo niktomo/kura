@@ -169,6 +169,14 @@ APCu is per-process and per-server. Each server has its own APCu pool. There is 
 
 ---
 
+## Laravel Octane: the cache is empty, or each worker builds its own
+
+- **Swoole and RoadRunner** run their workers on PHP's CLI, where APCu is off unless `apc.enable_cli=1`. Without it Kura answers every query from the Loader.
+- **RoadRunner** starts every worker as its own process, so each worker has its own APCu: each one builds its own cache on its first query, and `kura:rebuild` warms only the worker that answers it. This is how RoadRunner works, not a fault; use Swoole or FrankenPHP to share one cache.
+- **`kura:rebuild` fails to connect**: Octane listens on port 8000 by default. Set `KURA_WARM_URL=http://127.0.0.1:8000`.
+
+---
+
 ## Docker / php-fpm: APCu is empty despite `apc.enable_cli=1`
 
 CLI and php-fpm are **separate processes**. `apc.enable_cli=1` only affects CLI (artisan, tests). The web worker uses a different ini.

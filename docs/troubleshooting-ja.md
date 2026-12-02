@@ -169,6 +169,14 @@ APCu はプロセス・サーバーごとに独立しています。サーバー
 
 ---
 
+## Laravel Octane：キャッシュが空、またはワーカーごとに作られる
+
+- **Swoole と RoadRunner** はワーカーを PHP の CLI で動かします。CLI の APCu は `apc.enable_cli=1` がないと無効で、その場合 Kura はすべての問い合わせに Loader から答えます。
+- **RoadRunner** はワーカーを 1 つずつ別のプロセスとして起動するので、APCu がワーカーごとに別です。各ワーカーが最初の問い合わせで自分のキャッシュを作り、`kura:rebuild` は応答した 1 ワーカーしか温めません。これは RoadRunner の仕組みによるもので、故障ではありません。1 つのキャッシュを共有するには Swoole か FrankenPHP を使ってください。
+- **`kura:rebuild` が接続に失敗する**：Octane の既定のポートは 8000 です。`KURA_WARM_URL=http://127.0.0.1:8000` を設定してください。
+
+---
+
 ## Docker / php-fpm：`apc.enable_cli=1` を設定してもキャッシュが空
 
 CLI と php-fpm は**別プロセス**です。`apc.enable_cli=1` は CLI のみに効きます。Web ワーカーには別の ini が必要です。
