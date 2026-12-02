@@ -134,9 +134,8 @@ class CsvLoaderTest extends TestCase
         $records = iterator_to_array($loader->load(), false);
 
         // Assert — past + current loaded, future skipped
-        $this->assertCount(2, $records);
         $names = array_column($records, 'name');
-        $this->assertSame(['Alpha', 'Beta'], $names);
+        $this->assertSame(['Alpha', 'Beta'], $names, 'Rows of past and current versions must be loaded and future ones skipped');
     }
 
     public function test_null_version_rows_are_always_loaded(): void
@@ -164,9 +163,8 @@ class CsvLoaderTest extends TestCase
         $records = iterator_to_array($loader->load(), false);
 
         // Assert — null rows + current loaded; future skipped
-        $this->assertCount(3, $records);
         $names = array_column($records, 'name');
-        $this->assertSame(['Shared A', 'Shared B', 'Versioned'], $names);
+        $this->assertSame(['Shared A', 'Shared B', 'Versioned'], $names, 'Rows without a version must be loaded along with those of the active version');
     }
 
     public function test_active_version_is_the_latest_activated_one(): void
@@ -193,9 +191,8 @@ class CsvLoaderTest extends TestCase
         $records = iterator_to_array($loader->load(), false);
 
         // Assert — v1.0.0 (past) + v1.1.0 (current) loaded
-        $this->assertCount(2, $records);
         $names = array_column($records, 'name');
-        $this->assertSame(['Old Widget', 'New Widget'], $names);
+        $this->assertSame(['Old Widget', 'New Widget'], $names, 'Rows up to the latest activated version must be loaded');
     }
 
     // =========================================================================
@@ -231,10 +228,10 @@ class CsvLoaderTest extends TestCase
         $record = iterator_to_array($loader->load(), false)[0];
 
         // Assert
-        $this->assertSame(1, $record['id']);
-        $this->assertSame(9.99, $record['price']);
-        $this->assertTrue($record['active']);
-        $this->assertSame('Widget', $record['name']);
+        $this->assertSame(1, $record['id'], 'An int column must be cast to int');
+        $this->assertSame(9.99, $record['price'], 'A float column must be cast to float');
+        $this->assertTrue($record['active'], 'A bool column must be cast to bool');
+        $this->assertSame('Widget', $record['name'], 'A string column must stay a string');
     }
 
     public function test_empty_field_becomes_null(): void
@@ -283,7 +280,7 @@ class CsvLoaderTest extends TestCase
         );
 
         // Act / Assert
-        $this->assertCount(0, iterator_to_array($loader->load(), false));
+        $this->assertCount(0, iterator_to_array($loader->load(), false), 'Nothing must be loaded when no version is active');
     }
 
     public function test_yields_nothing_when_data_csv_is_missing(): void
@@ -303,7 +300,7 @@ class CsvLoaderTest extends TestCase
         );
 
         // Act / Assert
-        $this->assertCount(0, iterator_to_array($loader->load(), false));
+        $this->assertCount(0, iterator_to_array($loader->load(), false), 'Nothing must be loaded when data.csv is missing');
     }
 
     public function test_yields_nothing_when_version_column_is_absent(): void
@@ -326,7 +323,7 @@ class CsvLoaderTest extends TestCase
         );
 
         // Act / Assert — version column required
-        $this->assertCount(0, iterator_to_array($loader->load(), false));
+        $this->assertCount(0, iterator_to_array($loader->load(), false), 'Nothing must be loaded when data.csv has no version column');
     }
 
     // =========================================================================

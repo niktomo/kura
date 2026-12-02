@@ -91,7 +91,7 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
     {
         $names = $this->userBuilder()->orderBy('id')->pluck('name');
 
-        $this->assertSame(['Alice', 'Bob', 'Carol', 'Dave', 'Eve'], $names);
+        $this->assertSame(['Alice', 'Bob', 'Carol', 'Dave', 'Eve'], $names, 'pluck(name) must return the names in id order');
     }
 
     public function test_pluck_with_filter(): void
@@ -148,7 +148,7 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
             ->where('flags', '&', 0b100)
             ->get();
 
-        $this->assertSame([1], $this->ids($results));
+        $this->assertSame([1], $this->ids($results), 'A bitwise condition combined with where() must match only the JP admin (Alice)');
     }
 
     // =========================================================================
@@ -172,7 +172,7 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
             ->whereFilter(fn (array $r) => ($r['flags'] & 0b011) === 0b011)
             ->get();
 
-        $this->assertSame([2], $this->ids($results));
+        $this->assertSame([2], $this->ids($results), 'whereFilter() must keep the records for which the predicate is true (Bob)');
     }
 
     public function test_or_where_filter(): void
@@ -195,7 +195,7 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
             ->whereFilter(fn (array $r) => str_starts_with($r['name'], 'B'))
             ->get();
 
-        $this->assertSame([2], $this->ids($results));
+        $this->assertSame([2], $this->ids($results), 'whereFilter() after where() must match both conditions (Bob)');
     }
 
     // =========================================================================
@@ -224,7 +224,7 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
             ->whereNotIn('country', fn () => $countryBuilder->where('active', true)->pluck('code'))
             ->get();
 
-        $this->assertSame([5], $this->ids($results));
+        $this->assertSame([5], $this->ids($results), 'whereNotIn() with a closure must exclude the users in the active countries');
     }
 
     public function test_subquery_is_evaluated_lazily(): void
@@ -242,7 +242,7 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
         $results = $query->get();
 
         // inactive countries: UK → Eve
-        $this->assertSame([5], $this->ids($results));
+        $this->assertSame([5], $this->ids($results), 'The closure subquery must be evaluated when the query runs');
     }
 
     // =========================================================================

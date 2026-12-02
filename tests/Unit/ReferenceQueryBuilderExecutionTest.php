@@ -80,7 +80,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $result = $builder->$method($column);
 
         // Assert
-        $this->assertEquals($expected, $result);
+        $this->assertEquals($expected, $result, "{$method}({$column}) over all five users must return the expected value");
     }
 
     public function test_min_returns_null_on_empty_result(): void
@@ -89,22 +89,22 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $builder = $this->builder()->where('country', 'AU');
 
         // Act / Assert
-        $this->assertNull($builder->min('age'));
+        $this->assertNull($builder->min('age'), 'min() of an empty result must be null');
     }
 
     public function test_max_returns_null_on_empty_result(): void
     {
-        $this->assertNull($this->builder()->where('country', 'AU')->max('age'));
+        $this->assertNull($this->builder()->where('country', 'AU')->max('age'), 'max() of an empty result must be null');
     }
 
     public function test_sum_returns_zero_on_empty_result(): void
     {
-        $this->assertSame(0, $this->builder()->where('country', 'AU')->sum('score'));
+        $this->assertSame(0, $this->builder()->where('country', 'AU')->sum('score'), 'sum() of an empty result must be 0');
     }
 
     public function test_avg_returns_null_on_empty_result(): void
     {
-        $this->assertNull($this->builder()->where('country', 'AU')->avg('age'));
+        $this->assertNull($this->builder()->where('country', 'AU')->avg('age'), 'avg() of an empty result must be null');
     }
 
     public function test_average_is_alias_for_avg(): void
@@ -112,6 +112,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $this->assertSame(
             $this->builder()->avg('score'),
             $this->builder()->average('score'),
+            'average() must return the same value as avg()',
         );
     }
 
@@ -121,8 +122,8 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $builder = $this->builder()->where('country', 'JP');
 
         // Act / Assert
-        $this->assertSame(30, $builder->min('age'));
-        $this->assertSame(35, $this->builder()->where('country', 'JP')->max('age'));
+        $this->assertSame(30, $builder->min('age'), 'min(age) must only consider the JP users (Alice 30, Carol 35)');
+        $this->assertSame(35, $this->builder()->where('country', 'JP')->max('age'), 'max(age) must only consider the JP users');
     }
 
     // =========================================================================
@@ -138,12 +139,12 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $result = $builder->value('name');
 
         // Assert
-        $this->assertSame('Alice', $result);
+        $this->assertSame('Alice', $result, 'value() must return the column of the first record in id order');
     }
 
     public function test_value_returns_null_when_no_match(): void
     {
-        $this->assertNull($this->builder()->where('country', 'AU')->value('name'));
+        $this->assertNull($this->builder()->where('country', 'AU')->value('name'), 'value() must be null when no record matches');
     }
 
     public function test_implode_joins_values_with_glue(): void
@@ -155,12 +156,12 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $result = $builder->implode('name', ', ');
 
         // Assert
-        $this->assertSame('Alice, Bob, Carol, Dave, Eve', $result);
+        $this->assertSame('Alice, Bob, Carol, Dave, Eve', $result, 'implode() must join the values in order with the given glue');
     }
 
     public function test_implode_defaults_to_empty_glue(): void
     {
-        $this->assertSame('Eve', $this->builder()->where('country', 'UK')->implode('name'));
+        $this->assertSame('AliceCarol', $this->builder()->where('country', 'JP')->implode('name'), 'implode() without a glue must join the values with an empty string');
     }
 
     public function test_pluck_with_key_returns_map_keyed_by_column(): void
@@ -172,7 +173,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $result = $builder->pluck('name', 'id');
 
         // Assert
-        $this->assertSame([1 => 'Alice', 2 => 'Bob', 3 => 'Carol', 4 => 'Dave', 5 => 'Eve'], $result);
+        $this->assertSame([1 => 'Alice', 2 => 'Bob', 3 => 'Carol', 4 => 'Dave', 5 => 'Eve'], $result, 'pluck(name, id) must return the names keyed by id');
     }
 
     public function test_pluck_with_key_respects_where(): void
@@ -184,7 +185,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $result = $builder->pluck('name', 'id');
 
         // Assert
-        $this->assertSame([1 => 'Alice', 3 => 'Carol'], $result);
+        $this->assertSame([1 => 'Alice', 3 => 'Carol'], $result, 'pluck(name, id) must only include the records matching where()');
     }
 
     // =========================================================================
@@ -193,18 +194,18 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
 
     public function test_exists_returns_true_when_records_match(): void
     {
-        $this->assertTrue($this->builder()->where('country', 'JP')->exists());
+        $this->assertTrue($this->builder()->where('country', 'JP')->exists(), 'exists() must be true when some records match');
     }
 
     public function test_exists_returns_false_when_nothing_matches(): void
     {
-        $this->assertFalse($this->builder()->where('country', 'AU')->exists());
+        $this->assertFalse($this->builder()->where('country', 'AU')->exists(), 'exists() must be false when nothing matches');
     }
 
     public function test_doesnt_exist_is_inverse_of_exists(): void
     {
-        $this->assertFalse($this->builder()->where('country', 'JP')->doesntExist());
-        $this->assertTrue($this->builder()->where('country', 'AU')->doesntExist());
+        $this->assertFalse($this->builder()->where('country', 'JP')->doesntExist(), 'doesntExist() must be false when some records match');
+        $this->assertTrue($this->builder()->where('country', 'AU')->doesntExist(), 'doesntExist() must be true when nothing matches');
     }
 
     public function test_exists_or_returns_true_without_calling_callback(): void
@@ -221,7 +222,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         });
 
         // Assert
-        $this->assertTrue($result);
+        $this->assertTrue($result, 'existsOr() must return true when records exist');
         $this->assertFalse($called, 'callback must not fire when records exist');
     }
 
@@ -229,7 +230,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
     {
         $result = $this->builder()->where('country', 'AU')->existsOr(fn () => 'default');
 
-        $this->assertSame('default', $result);
+        $this->assertSame('default', $result, 'existsOr() must return the callback result when nothing matches');
     }
 
     public function test_doesnt_exist_or_returns_true_without_calling_callback(): void
@@ -246,7 +247,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         });
 
         // Assert
-        $this->assertTrue($result);
+        $this->assertTrue($result, 'doesntExistOr() must return true when no records exist');
         $this->assertFalse($called, 'callback must not fire when no records exist');
     }
 
@@ -254,7 +255,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
     {
         $result = $this->builder()->where('country', 'JP')->doesntExistOr(fn () => 'fallback');
 
-        $this->assertSame('fallback', $result);
+        $this->assertSame('fallback', $result, 'doesntExistOr() must return the callback result when records exist');
     }
 
     // =========================================================================
@@ -270,13 +271,12 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $result = $builder->find(1);
 
         // Assert
-        $this->assertNotNull($result);
-        $this->assertSame('Alice', $result['name']);
+        $this->assertSame(['id' => 1, 'name' => 'Alice', 'age' => 30, 'score' => 85, 'country' => 'JP'], $result, 'find() must return the whole record with the given primary key');
     }
 
     public function test_find_returns_null_for_nonexistent_id(): void
     {
-        $this->assertNull($this->builder()->find(999));
+        $this->assertNull($this->builder()->find(999), 'find() must return null for an unknown primary key');
     }
 
     public function test_find_or_returns_record_when_found(): void
@@ -288,15 +288,14 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $result = $builder->findOr(1, fn () => 'not found');
 
         // Assert
-        $this->assertIsArray($result);
-        $this->assertSame('Alice', $result['name']);
+        $this->assertSame(['id' => 1, 'name' => 'Alice', 'age' => 30, 'score' => 85, 'country' => 'JP'], $result, 'findOr() must return the record when the primary key exists');
     }
 
     public function test_find_or_calls_callback_when_not_found(): void
     {
         $result = $this->builder()->findOr(999, fn () => 'not found');
 
-        $this->assertSame('not found', $result);
+        $this->assertSame('not found', $result, 'findOr() must return the callback result when the primary key is unknown');
     }
 
     public function test_sole_returns_the_single_matching_record(): void
@@ -308,7 +307,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $result = $builder->sole();
 
         // Assert
-        $this->assertSame('Eve', $result['name']);
+        $this->assertSame('Eve', $result['name'], 'sole() must return the only matching record');
     }
 
     public function test_sole_throws_records_not_found_exception(): void
@@ -329,7 +328,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
     {
         $result = $this->builder()->where('country', 'UK')->soleValue('name');
 
-        $this->assertSame('Eve', $result);
+        $this->assertSame('Eve', $result, 'soleValue() must return the column of the only matching record');
     }
 
     // =========================================================================
@@ -346,8 +345,8 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $clone->where('age', '>', 32);
 
         // Assert
-        $this->assertCount(2, $original->get()); // Alice + Carol
-        $this->assertCount(1, $clone->get());     // Carol only
+        $this->assertCount(2, $original->get(), 'The original query must not get the condition added to its clone (Alice, Carol)');
+        $this->assertCount(1, $clone->get(), 'The clone must apply its own extra condition (Carol)');
     }
 
     public function test_clone_without_limit_removes_row_cap(): void
@@ -359,8 +358,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $clone = $builder->cloneWithout(['limit']);
 
         // Assert
-        $this->assertNull($clone->getLimit());
-        $this->assertCount(5, $clone->get());
+        $this->assertCount(5, $clone->get(), 'cloneWithout([limit]) must return every record');
     }
 
     public function test_clone_without_offset_removes_skip(): void
@@ -372,8 +370,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $clone = $builder->cloneWithout(['offset']);
 
         // Assert
-        $this->assertNull($clone->getOffset());
-        $this->assertCount(5, $clone->get());
+        $this->assertCount(5, $clone->get(), 'cloneWithout([offset]) must not skip any record');
     }
 
     public function test_clone_without_wheres_removes_filter(): void
@@ -385,7 +382,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $clone = $builder->cloneWithout(['wheres']);
 
         // Assert
-        $this->assertCount(5, $clone->get());
+        $this->assertCount(5, $clone->get(), 'cloneWithout([wheres]) must return every record');
     }
 
     public function test_new_query_returns_fresh_builder_without_conditions(): void
@@ -397,7 +394,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $fresh = $builder->newQuery();
 
         // Assert
-        $this->assertCount(5, $fresh->get());
+        $this->assertCount(5, $fresh->get(), 'newQuery() must drop the where() and limit() of the original query');
     }
 
     // =========================================================================
@@ -413,14 +410,14 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $ages = array_column($builder->latest('age')->get(), 'age');
 
         // Assert
-        $this->assertSame([35, 30, 28, 25, 20], $ages);
+        $this->assertSame([35, 30, 28, 25, 20], $ages, 'latest(age) must order by age, highest first');
     }
 
     public function test_oldest_orders_column_asc(): void
     {
         $ages = array_column($this->builder()->oldest('age')->get(), 'age');
 
-        $this->assertSame([20, 25, 28, 30, 35], $ages);
+        $this->assertSame([20, 25, 28, 30, 35], $ages, 'oldest(age) must order by age, lowest first');
     }
 
     public function test_in_random_order_returns_all_records_in_any_order(): void
@@ -433,7 +430,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         sort($ids);
 
         // Assert — all 5 IDs present regardless of order
-        $this->assertSame([1, 2, 3, 4, 5], $ids);
+        $this->assertSame([1, 2, 3, 4, 5], $ids, 'inRandomOrder() must return every record exactly once');
     }
 
     public function test_reorder_with_no_args_clears_all_orders(): void
@@ -445,7 +442,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $ids = array_column($builder->reorder()->get(), 'id');
 
         // Assert — insertion order preserved
-        $this->assertSame([1, 2, 3, 4, 5], $ids);
+        $this->assertSame([1, 2, 3, 4, 5], $ids, 'reorder() without arguments must drop the ordering and keep insertion order');
     }
 
     public function test_reorder_can_replace_order_with_new_column(): void
@@ -457,7 +454,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $ages = array_column($builder->reorder('age', 'desc')->get(), 'age');
 
         // Assert
-        $this->assertSame([35, 30, 28, 25, 20], $ages);
+        $this->assertSame([35, 30, 28, 25, 20], $ages, 'reorder(age, desc) must replace the ordering by name');
     }
 
     // =========================================================================
@@ -473,7 +470,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $ids = array_column($builder->forPage(2, 2)->get(), 'id');
 
         // Assert
-        $this->assertSame([3, 4], $ids);
+        $this->assertSame([3, 4], $ids, 'forPage(2, 2) must return the third and fourth records');
     }
 
     public function test_for_page_before_id_returns_records_before_cursor(): void
@@ -485,7 +482,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $ids = array_column($builder->forPageBeforeId(2, 4)->get(), 'id');
 
         // Assert
-        $this->assertSame([3, 2], $ids);
+        $this->assertSame([3, 2], $ids, 'forPageBeforeId(2, 4) must return the two ids below 4, highest first');
     }
 
     public function test_for_page_after_id_returns_records_after_cursor(): void
@@ -497,7 +494,7 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $ids = array_column($builder->forPageAfterId(2, 2)->get(), 'id');
 
         // Assert
-        $this->assertSame([3, 4], $ids);
+        $this->assertSame([3, 4], $ids, 'forPageAfterId(2, 2) must return the two ids above 2, lowest first');
     }
 
     public function test_for_page_before_id_with_null_last_id_applies_no_constraint(): void
@@ -509,6 +506,6 @@ class ReferenceQueryBuilderExecutionTest extends TestCase
         $ids = array_column($builder->forPageBeforeId(3)->get(), 'id');
 
         // Assert
-        $this->assertSame([5, 4, 3], $ids);
+        $this->assertSame([5, 4, 3], $ids, 'forPageBeforeId(3) without a cursor must return the three highest ids');
     }
 }

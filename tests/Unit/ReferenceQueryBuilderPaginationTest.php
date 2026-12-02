@@ -78,13 +78,11 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
     {
         $paginator = $this->builder()->orderBy('id')->paginate(3, page: 1);
 
-        $this->assertInstanceOf(LengthAwarePaginator::class, $paginator);
-        $this->assertSame(10, $paginator->total());
-        $this->assertSame(3, $paginator->perPage());
-        $this->assertSame(1, $paginator->currentPage());
-        $this->assertTrue($paginator->hasMorePages());
-        $this->assertCount(3, $paginator->items());
-        $this->assertSame(1, $paginator->items()[0]['id']);
+        $this->assertSame(10, $paginator->total(), 'total() must count every user');
+        $this->assertSame(3, $paginator->perPage(), 'perPage() must be the requested page size');
+        $this->assertSame(1, $paginator->currentPage(), 'currentPage() must be the requested page');
+        $this->assertTrue($paginator->hasMorePages(), 'hasMorePages() must be true on the first of four pages');
+        $this->assertSame([1, 2, 3], array_column($paginator->items(), 'id'), 'The first page must hold the first three users');
     }
 
     /**
@@ -98,10 +96,9 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
     {
         $paginator = $this->builder()->orderBy('id')->paginate(3, page: 4);
 
-        $this->assertSame(4, $paginator->currentPage());
-        $this->assertCount(1, $paginator->items());
-        $this->assertSame(10, $paginator->items()[0]['id']);
-        $this->assertFalse($paginator->hasMorePages());
+        $this->assertSame(4, $paginator->currentPage(), 'currentPage() must be the requested last page');
+        $this->assertSame([10], array_column($paginator->items(), 'id'), 'The last page must hold only the tenth user');
+        $this->assertFalse($paginator->hasMorePages(), 'hasMorePages() must be false on the last page');
     }
 
     /**
@@ -118,10 +115,8 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
             ->orderBy('id')
             ->paginate(2, page: 2);
 
-        $this->assertSame(4, $paginator->total());
-        $this->assertCount(2, $paginator->items());
-        $this->assertSame(6, $paginator->items()[0]['id']); // Frank
-        $this->assertSame(8, $paginator->items()[1]['id']); // Heidi
+        $this->assertSame(4, $paginator->total(), 'total() must count only the JP users');
+        $this->assertSame([6, 8], array_column($paginator->items(), 'id'), 'Page 2 must hold the third and fourth JP users (Frank, Heidi)');
     }
 
     /**
@@ -135,9 +130,9 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
     {
         $paginator = $this->builder()->where('country', 'AU')->paginate(5, page: 1);
 
-        $this->assertSame(0, $paginator->total());
-        $this->assertCount(0, $paginator->items());
-        $this->assertFalse($paginator->hasMorePages());
+        $this->assertSame(0, $paginator->total(), 'total() must be 0 when nothing matches');
+        $this->assertSame([], $paginator->items(), 'An empty result must have no items');
+        $this->assertFalse($paginator->hasMorePages(), 'An empty result must have no more pages');
     }
 
     /**
@@ -151,7 +146,7 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
     {
         $paginator = $this->builder()->orderBy('id')->paginate(3, pageName: 'p', page: 2);
 
-        $this->assertStringContainsString('p=', $paginator->url(2));
+        $this->assertStringContainsString('p=2', $paginator->url(2), 'The page URL must use the custom page name');
     }
 
     // =========================================================================
@@ -169,11 +164,9 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
     {
         $paginator = $this->builder()->orderBy('id')->simplePaginate(3, page: 1);
 
-        $this->assertInstanceOf(Paginator::class, $paginator);
-        $this->assertSame(3, $paginator->perPage());
-        $this->assertCount(3, $paginator->items());
-        $this->assertTrue($paginator->hasMorePages());
-        $this->assertSame(1, $paginator->items()[0]['id']);
+        $this->assertSame(3, $paginator->perPage(), 'perPage() must be the requested page size');
+        $this->assertSame([1, 2, 3], array_column($paginator->items(), 'id'), 'The first page must hold the first three users');
+        $this->assertTrue($paginator->hasMorePages(), 'hasMorePages() must be true when more users follow');
     }
 
     /**
@@ -187,9 +180,8 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
     {
         $paginator = $this->builder()->orderBy('id')->simplePaginate(3, page: 4);
 
-        $this->assertCount(1, $paginator->items());
-        $this->assertFalse($paginator->hasMorePages());
-        $this->assertSame(10, $paginator->items()[0]['id']);
+        $this->assertSame([10], array_column($paginator->items(), 'id'), 'The last page must hold only the tenth user');
+        $this->assertFalse($paginator->hasMorePages(), 'hasMorePages() must be false on the last page');
     }
 
     /**
@@ -203,9 +195,8 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
     {
         $paginator = $this->builder()->orderBy('id')->simplePaginate(5, page: 2);
 
-        $this->assertCount(5, $paginator->items());
-        $this->assertFalse($paginator->hasMorePages());
-        $this->assertSame(6, $paginator->items()[0]['id']);
+        $this->assertSame([6, 7, 8, 9, 10], array_column($paginator->items(), 'id'), 'Page 2 of 5 per page must hold users 6 to 10');
+        $this->assertFalse($paginator->hasMorePages(), 'hasMorePages() must be false when the last page is exactly full');
     }
 
     /**
@@ -219,7 +210,7 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
     {
         $paginator = $this->builder()->where('country', 'AU')->simplePaginate(5, page: 1);
 
-        $this->assertCount(0, $paginator->items());
-        $this->assertFalse($paginator->hasMorePages());
+        $this->assertSame([], $paginator->items(), 'An empty result must have no items');
+        $this->assertFalse($paginator->hasMorePages(), 'An empty result must have no more pages');
     }
 }
