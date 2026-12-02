@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The layer check runs on `deptrac/deptrac` 4 (`composer deptrac`, same rules in `deptrac.yaml`): `qossmic/deptrac`, which it ran on until now, was abandoned when the project moved there. The development dependency `phpmd/phpmd` and `phpmd.xml` are removed: no script or CI job ran them. Nothing changes for applications using Kura.
+
 ## [0.13.0] - 2026-12-02
 
 ### Added
