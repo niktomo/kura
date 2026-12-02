@@ -9,6 +9,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\File;
 use Illuminate\Testing\PendingCommand;
 use Kura\CacheRepository;
+use Kura\Contracts\PaginatorFactoryInterface;
 use Kura\Contracts\VersionResolverInterface;
 use Kura\Facades\Kura;
 use Kura\KuraManager;
@@ -17,6 +18,7 @@ use Kura\Store\ArrayStore;
 use Kura\Store\StoreInterface;
 use Kura\Tests\Support\InMemoryLoader;
 use Kura\Tests\Support\ResolvesApplication;
+use Kura\Tests\Support\SpyPaginatorFactory;
 use Orchestra\Testbench\Attributes\DefineEnvironment;
 use Orchestra\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\Test;
@@ -211,6 +213,50 @@ class KuraServiceProviderTest extends TestCase
 
         // Then
         $this->assertSame(['items'], $this->tablesHandedToCallback, 'キャッシュの無いテーブルを問い合わせると、設定した callback に再構築が渡されること');
+    }
+
+    // -------------------------------------------------------------------------
+    // Pagination
+    // -------------------------------------------------------------------------
+
+    #[Test]
+    public function pagination_through_the_facade_returns_the_requested_page_with_its_total(): void
+    {
+        // Given: items に 3 件が登録されている
+        $this->application()->make(KuraManager::class)->register('items', new InMemoryLoader([
+            ['id' => 1, 'name' => 'A'],
+            ['id' => 2, 'name' => 'B'],
+            ['id' => 3, 'name' => 'C'],
+        ]));
+
+        // When: 1 ページ 2 件で 2 ページ目を問い合わせる
+        $paginator = Kura::table('items')->paginate(2, 'page', 2);
+
+        // Then
+        $this->assertSame(3, $paginator->total(), '総件数は登録した 3 件であること');
+        $this->assertSame([3], array_column($paginator->items(), 'id'), '2 ページ目には 3 件目だけが入ること');
+    }
+
+    private SpyPaginatorFactory $paginators;
+
+    protected function bindSpyPaginatorFactory(Application $app): void
+    {
+        $this->paginators = new SpyPaginatorFactory;
+        $app->instance(PaginatorFactoryInterface::class, $this->paginators);
+    }
+
+    #[Test]
+    #[DefineEnvironment('bindSpyPaginatorFactory')]
+    public function a_paginator_factory_bound_in_the_container_is_the_one_kura_uses(): void
+    {
+        // Given: アプリが PaginatorFactoryInterface に独自の実装をバインドしている（起動前に設定）
+        $this->application()->make(KuraManager::class)->register('items', new InMemoryLoader([['id' => 1, 'name' => 'A']]));
+
+        // When
+        $paginator = Kura::table('items')->paginate();
+
+        // Then
+        $this->assertSame($this->paginators->made, $paginator, 'バインドした実装が作ったページネーターが返ること');
     }
 
     #[Test]

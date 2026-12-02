@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Kura\Concerns;
 
-use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Pagination\Paginator;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Pagination\Paginator;
+use Kura\Contracts\PaginatorFactoryInterface;
 use Kura\Exceptions\MultipleRecordsFoundException;
 use Kura\Exceptions\RecordsNotFoundException;
 
@@ -22,6 +23,7 @@ use Kura\Exceptions\RecordsNotFoundException;
  *   string $table
  *   CacheRepository $repository
  *   CacheProcessor  $processor
+ *   ?PaginatorFactoryInterface $paginators
  *
  * And these protected methods:
  *   resolveSubqueries(array): array
@@ -318,7 +320,7 @@ trait ExecutesQueries
     // =========================================================================
 
     /**
-     * Paginate the results using a LengthAwarePaginator (includes total count).
+     * Paginate the results with the total count. The paginator comes from the PaginatorFactoryInterface.
      *
      *   $page = $builder->paginate(15);
      *   $page = $builder->paginate(15, page: 2);
@@ -330,7 +332,8 @@ trait ExecutesQueries
         string $pageName = 'page',
         ?int $page = null,
     ): LengthAwarePaginator {
-        $page ??= (int) Paginator::resolveCurrentPage($pageName);
+        $paginators = $this->paginators();
+        $page ??= $paginators->currentPage($pageName);
 
         // Count total without limit/offset — clone the current state.
         $total = $this->cloneWithout(['limit', 'offset'])->count();
@@ -339,22 +342,13 @@ trait ExecutesQueries
             ? $this->forPage($page, $perPage)->get()
             : [];
 
-        return new LengthAwarePaginator(
-            items: $results,
-            total: $total,
-            perPage: $perPage,
-            currentPage: $page,
-            options: [
-                'path' => Paginator::resolveCurrentPath(),
-                'pageName' => $pageName,
-            ],
-        );
+        return $paginators->lengthAware($results, $total, $perPage, $page, $pageName);
     }
 
     /**
-     * Paginate using a simple Paginator (no total count — more efficient).
+     * Paginate without the total count (more efficient). The paginator comes from the PaginatorFactoryInterface.
      *
-     * Fetches perPage + 1 records to determine whether a next page exists.
+     * Fetches perPage + 1 records so the paginator can tell whether a next page exists.
      *
      * @return Paginator<int, array<string, mixed>>
      */
@@ -363,18 +357,18 @@ trait ExecutesQueries
         string $pageName = 'page',
         ?int $page = null,
     ): Paginator {
-        $page ??= (int) Paginator::resolveCurrentPage($pageName);
+        $paginators = $this->paginators();
+        $page ??= $paginators->currentPage($pageName);
 
         $results = $this->offset(($page - 1) * $perPage)->limit($perPage + 1)->get();
 
-        return new Paginator(
-            items: $results,
-            perPage: $perPage,
-            currentPage: $page,
-            options: [
-                'path' => Paginator::resolveCurrentPath(),
-                'pageName' => $pageName,
-            ],
+        return $paginators->simple($results, $perPage, $page, $pageName);
+    }
+
+    private function paginators(): PaginatorFactoryInterface
+    {
+        return $this->paginators ?? throw new \LogicException(
+            'Pagination needs a '.PaginatorFactoryInterface::class.'. Pass one to the ReferenceQueryBuilder; KuraManager does this when Kura runs inside Laravel.',
         );
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kura;
 
+use Kura\Contracts\PaginatorFactoryInterface;
 use Kura\Loader\LoaderInterface;
 use Kura\Store\StoreInterface;
 
@@ -37,6 +38,7 @@ class KuraManager
         private readonly int $lockTtl = 60,
         private readonly ?\Closure $rebuildDispatcher = null,
         private readonly array $tableConfigs = [],
+        private readonly ?PaginatorFactoryInterface $paginators = null,
     ) {}
 
     /**
@@ -72,6 +74,7 @@ class KuraManager
             table: $table,
             repository: $this->repository($table),
             processor: $this->processor($table),
+            paginators: $this->paginators,
         );
     }
 

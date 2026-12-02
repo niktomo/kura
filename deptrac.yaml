@@ -1,0 +1,36 @@
+# 層の境界を CI で守る（vendor/bin/deptrac analyse）。
+# Engine（キャッシュ・索引・問い合わせ・CSV の読み込み）は、Laravel 連携の部分と Laravel の具象クラスを参照しない。
+# Laravel のインターフェース（Illuminate\Contracts）だけは参照してよい。
+# 新しいクラスは既定で Engine に入るので、Laravel に依存するクラスは下の Laravel 層の正規表現に足す。
+deptrac:
+  paths:
+    - ./src
+
+  layers:
+    - name: Laravel
+      collectors:
+        - type: classNameRegex
+          value: '#^Kura\\(KuraServiceProvider|KuraConfig|Console\\.+|Facades\\.+|Http\\.+|Jobs\\.+|Loader\\EloquentLoader|Loader\\QueryBuilderLoader|Version\\DatabaseVersionResolver|Pagination\\LaravelPaginatorFactory)$#'
+
+    - name: Engine
+      collectors:
+        - type: bool
+          must:
+            - type: classNameRegex
+              value: '#^Kura\\#'
+          must_not:
+            - type: classNameRegex
+              value: '#^Kura\\(KuraServiceProvider|KuraConfig|Console\\.+|Facades\\.+|Http\\.+|Jobs\\.+|Loader\\EloquentLoader|Loader\\QueryBuilderLoader|Version\\DatabaseVersionResolver|Pagination\\LaravelPaginatorFactory)$#'
+
+    # Laravel の具象クラス。インターフェース（Illuminate\Contracts）は含めない
+    - name: Illuminate
+      collectors:
+        - type: classNameRegex
+          value: '#^Illuminate\\(?!Contracts\\)#'
+
+  ruleset:
+    Engine: ~
+    Laravel:
+      - Engine
+      - Illuminate
+    Illuminate: ~
