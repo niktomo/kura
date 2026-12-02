@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.11.0] - Unreleased
+## [0.11.0] - 2026-12-02
 
 ### Changed (BREAKING)
 - `paginate()` and `simplePaginate()` (on `ReferenceQueryBuilder`, `ReferenceQueryBuilderInterface` and the `Kura` facade) now declare Laravel's pagination interfaces as their return types: `Illuminate\Contracts\Pagination\LengthAwarePaginator` and `Illuminate\Contracts\Pagination\Paginator`. Inside Laravel the returned objects are still `Illuminate\Pagination\LengthAwarePaginator` / `Paginator`, so runtime behaviour is unchanged; only static analysis sees the narrower type. Methods outside the interfaces, such as `links()` (use `render()`), `through()` and `toArray()`, are no longer visible to static analysis.
@@ -162,7 +162,8 @@ Initial release.
 - Partial AND index resolution — skips non-indexable AND conditions rather than abandoning index use entirely
 - `orderBy` double-fetch eliminated — `idsMap` passed to cursor for inline consistency check
 
-[Unreleased]: https://github.com/niktomo/kura/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/niktomo/kura/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/niktomo/kura/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/niktomo/kura/compare/v0.9.1...v0.10.0
 [0.9.2]: https://github.com/niktomo/kura/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/niktomo/kura/compare/v0.9.0...v0.9.1
