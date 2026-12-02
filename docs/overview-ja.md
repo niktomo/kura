@@ -8,7 +8,7 @@ Kura は、参照データを APCu にキャッシュし、Laravel の `QueryBui
 
 - DB にクエリを投げず、メモリ上のキャッシュから高速に取得
 - データ取得は Generator ベースで省メモリ
-- キャッシュ構築は Laravel Queue に委譲（ノンブロッキング）
+- キャッシュは、それを読む Web サーバーのプロセスの中で作る — 必要になったとき、レスポンスのあと（`after_response`）、または warm エンドポイント経由
 - キャッシュが消えても自動で自己修復（self-healing）
 
 ---
@@ -39,24 +39,17 @@ src/
 │   └── MultipleRecordsFoundException.php
 ├── Http/
 │   ├── Controllers/
-│   │   ├── WarmController.php         POST /kura/warm（invokable）
-│   │   └── WarmStatusController.php   GET /kura/warm/status/{batchId}（invokable）
-│   ├── Batch/
-│   │   ├── BatchFinderInterface.php   バッチ検索の抽象（テスタブル）
-│   │   ├── BatchSummary.php           バッチ進捗の読み取り専用 DTO
-│   │   └── LaravelBatchFinder.php     Bus::findBatch() をラップした本番実装
+│   │   └── WarmController.php         POST /kura/warm（invokable）
 │   ├── Middleware/
 │   │   └── KuraAuthMiddleware.php     warm ルートの Bearer トークン認証
 │   └── Warm/
-│       ├── WarmClientInterface.php    kura:rebuild と RebuildCacheJob が Web サーバーに頼む方法
-│       └── HttpWarmClient.php         既定の実装: warm エンドポイントに strategy=sync で POST
+│       ├── WarmClientInterface.php    kura:rebuild が Web サーバーに頼む方法
+│       └── HttpWarmClient.php         既定の実装: このマシンの warm エンドポイントに POST
 ├── Index/
 │   ├── IndexDefinition.php            インデックス定義 DTO（unique / non-unique）
 │   ├── IndexBuilder.php               インデックス構築（ソート・composite）
 │   ├── IndexResolver.php              index からの候補 ID 解決
 │   └── BinarySearch.php               ソート済み index の binary search
-├── Jobs/
-│   └── RebuildCacheJob.php            非同期キャッシュ再構築ジョブ
 ├── Loader/
 │   ├── LoaderInterface.php            データ取得の抽象インターフェース
 │   ├── TableDefinitionReader.php      table.yaml（カラム、インデックス、主キー）を読み込む
@@ -143,10 +136,11 @@ HTTP Request
 ### 初回 / キャッシュ再構築
 
 ```
-artisan kura:rebuild / RebuildCacheJob（CLI やワーカー — その APCu は Web サーバーのものではない）
-  └─ WarmClientInterface::warm()  →  POST /kura/warm?strategy=sync
+artisan kura:rebuild（CLI — その APCu は Web サーバーのものではない）
+  └─ WarmClientInterface::warm()  →  POST http://127.0.0.1/kura/warm（または KURA_WARM_URL）
 
-WarmController（Web サーバー）/ キャッシュのないテーブルへの最初の問い合わせ（strategy=sync）
+WarmController（Web サーバー）/ キャッシュのないテーブルへの最初の問い合わせ
+  （sync: リクエストの中で、after_response: レスポンスのあと同じプロセスで）
   └─ KuraManager::rebuild($table)
   └─ Loader::load()                     ← Generator でレコードをストリーミング
        └─ apcu_store({version}:record:{id})  ← 1件ずつ書き込み
@@ -288,37 +282,13 @@ BinarySearch
      equal / greaterThan / lessThan / between
 ```
 
-### Queue Jobs
-
-```
-RebuildCacheJob
-  └─ Web サーバーに自分のテーブルの rebuild を頼む: WarmClientInterface::warm([$table], $version)
-     （ワーカーの APCu は Web サーバーのものではないので、自分では rebuild しない）
-     テーブル + バージョンごとに ShouldBeUnique（自動の作り直しでジョブが積み上がらない）
-     tries: 3（config でオーバーライド可能）
-     テーブル単位で実行
-     オプションの $version パラメーターでバージョン指定可能
-```
-
 ### HTTP 層
 
 ```
 WarmController（POST /kura/warm）
-  └─ 全登録テーブル（または指定テーブル）のキャッシュを再構築
-     strategy（クエリパラメーター。なければ rebuild.strategy）:
-     strategy=sync  → この Web プロセスの中で直列 rebuild、200 を返す
-     strategy=queue → Bus::batch() dispatch、batch_id つき 202 を返す。
-                      各ジョブが strategy=sync でこのエンドポイントを呼び直す
+  └─ 全登録テーブル（または指定テーブル）のキャッシュを、この Web プロセスの中で直列に再構築
+     200 を返す（失敗したテーブルがあれば 500）
      カスタマイズ可: vendor:publish --tag=kura-controllers で継承クラスをコピー
-
-WarmStatusController（GET /kura/warm/status/{batchId}）
-  └─ キューイングされた warm バッチの進捗を返す
-     Bus facade を直接使わず BatchFinderInterface に依存（テスタブル）
-
-BatchFinderInterface / BatchSummary / LaravelBatchFinder
-  └─ Bus::findBatch() の抽象化
-     BatchSummary: id, totalJobs, pendingJobs, failedJobs, finished, cancelled
-     テスト時は LaravelBatchFinder を自作 fake に差し替え可（Mockery 不要）
 
 KuraAuthMiddleware
   └─ Authorization: Bearer {KURA_WARM_TOKEN} を検証
@@ -512,5 +482,5 @@ class EloquentLoader implements LoaderInterface
 
 ## 関連ドキュメント
 
-- [`docs/cache-architecture.md`](./cache-architecture.md) — キャッシュ設計の詳細（TTL・Queue・self-healing）
+- [`docs/cache-architecture.md`](./cache-architecture.md) — キャッシュ設計の詳細（TTL・rebuild 戦略・self-healing）
 - [`docs/laravel-builder-coverage.md`](./laravel-builder-coverage.md) — Laravel QueryBuilder との API 対応表

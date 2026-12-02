@@ -14,14 +14,10 @@ use Kura\Console\RebuildCommand;
 use Kura\Console\TokenCommand;
 use Kura\Contracts\PaginatorFactoryInterface;
 use Kura\Contracts\VersionResolverInterface;
-use Kura\Http\Batch\BatchFinderInterface;
-use Kura\Http\Batch\LaravelBatchFinder;
 use Kura\Http\Controllers\WarmController;
-use Kura\Http\Controllers\WarmStatusController;
 use Kura\Http\Middleware\KuraAuthMiddleware;
 use Kura\Http\Warm\HttpWarmClient;
 use Kura\Http\Warm\WarmClientInterface;
-use Kura\Jobs\RebuildCacheJob;
 use Kura\Loader\CsvLoader;
 use Kura\Loader\CsvVersionResolver;
 use Kura\Pagination\LaravelPaginatorFactory;
@@ -32,6 +28,8 @@ use Kura\Version\DatabaseVersionResolver;
 use Kura\Version\SystemClock;
 use Laravel\Octane\Events\RequestReceived;
 
+use function Illuminate\Support\defer;
+
 class KuraServiceProvider extends ServiceProvider
 {
     #[\Override]
@@ -39,7 +37,6 @@ class KuraServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../config/kura.php', 'kura');
 
-        $this->app->bind(BatchFinderInterface::class, LaravelBatchFinder::class);
         $this->app->singletonIf(PaginatorFactoryInterface::class, LaravelPaginatorFactory::class);
         $this->app->bindIf(WarmClientInterface::class, static fn (Application $app): WarmClientInterface => HttpWarmClient::fromConfig(
             $app->make(HttpFactory::class),
@@ -99,7 +96,6 @@ class KuraServiceProvider extends ServiceProvider
 
             $this->publishes([
                 __DIR__.'/../stubs/WarmController.php' => app_path('Http/Controllers/Kura/WarmController.php'),
-                __DIR__.'/../stubs/WarmStatusController.php' => app_path('Http/Controllers/Kura/WarmStatusController.php'),
             ], 'kura-controllers');
 
             $this->commands([RebuildCommand::class, TokenCommand::class]);
@@ -202,62 +198,45 @@ class KuraServiceProvider extends ServiceProvider
 
         $path = $config->string('kura.warm.path', 'kura/warm');
         $warmController = $config->string('kura.warm.controller', WarmController::class);
-        $statusController = $config->string('kura.warm.status_controller', WarmStatusController::class);
 
         Route::post($path, $warmController)
             ->middleware(KuraAuthMiddleware::class)
             ->name('kura.warm');
-
-        Route::get($path.'/status/{batchId}', $statusController)
-            ->middleware(KuraAuthMiddleware::class)
-            ->name('kura.warm.status');
     }
 
     /**
      * Build the rebuild dispatcher Closure based on config strategy.
      *
-     * sync:     null (CacheProcessor falls back to synchronous rebuild)
-     * queue:    dispatches RebuildCacheJob, which asks the web server to rebuild through the warm
-     *           endpoint; fails here if that endpoint cannot be called
-     * callback: user registers their own via config (not built here)
+     * The cache must be built in the process that reads it: APCu belongs to the web server's
+     * processes, and a queue worker or another server has its own.
+     *
+     * sync:           null (KuraManager rebuilds at once, in this request)
+     * after_response: rebuilds in this process after the response is sent, once per table,
+     *                 unless the cache was built in the meantime
+     * callback:       the closure set in kura.rebuild.callback
      *
      * @return (\Closure(CacheRepository): void)|null
      */
     private function buildRebuildDispatcher(KuraConfig $config): ?\Closure
     {
-        $strategy = $config->string('kura.rebuild.strategy', 'sync');
-
-        if ($strategy === 'callback') {
-            return $config->rebuildCallback() ?? throw new \InvalidArgumentException(
+        return match ($config->string('kura.rebuild.strategy', 'sync')) {
+            'sync' => null,
+            'after_response' => function (CacheRepository $repository): void {
+                defer(function () use ($repository): void {
+                    if ($repository->pks() === false) {
+                        $this->app->make(KuraManager::class)->rebuild($repository->table());
+                    }
+                }, 'kura:rebuild:'.$repository->table(), always: true);
+            },
+            'callback' => $config->rebuildCallback() ?? throw new \InvalidArgumentException(
                 "kura.rebuild.strategy is 'callback' but kura.rebuild.callback is not set.",
-            );
-        }
-
-        if ($strategy !== 'queue') {
-            return null;
-        }
-
-        // The job hands the rebuild to the web server; fail now rather than in the worker.
-        $this->app->make(WarmClientInterface::class);
-
-        $connection = $config->nullableString('kura.rebuild.queue.connection');
-        $queue = $config->nullableString('kura.rebuild.queue.queue');
-        $retry = $config->integer('kura.rebuild.queue.retry', 3);
-        $lockTtl = $config->integer('kura.lock_ttl', 60);
-
-        return function (CacheRepository $repository) use ($connection, $queue, $retry, $lockTtl): void {
-            $job = new RebuildCacheJob($repository->table());
-            $job->tries = $retry;
-            $job->uniqueFor = $lockTtl;
-
-            if ($connection !== null) {
-                $job->onConnection($connection);
-            }
-            if ($queue !== null) {
-                $job->onQueue($queue);
-            }
-
-            dispatch($job);
+            ),
+            'queue' => throw new \InvalidArgumentException(
+                "kura.rebuild.strategy 'queue' was removed in 0.12.0: a queue worker has its own APCu, so the web server never saw the cache it built. Use 'after_response' to rebuild after the response in the web server, or 'sync'.",
+            ),
+            default => throw new \InvalidArgumentException(
+                "Unknown kura.rebuild.strategy. Use 'sync', 'after_response' or 'callback'.",
+            ),
         };
     }
 }

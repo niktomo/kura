@@ -79,20 +79,20 @@ The resolver is called once per request and its result is cached in PHP memory f
 
 ### 3. Rebuild dispatch — `strategy: callback`
 
-When you need custom rebuild routing (e.g. Horizon priority queues, multi-tenant dispatch):
+When you need custom logic around the rebuild (e.g. telemetry, throttling):
 
 ```php
 // config/kura.php
 'rebuild' => [
     'strategy' => 'callback',
     'callback' => static function (\Kura\CacheRepository $repository): void {
-        dispatch(new \App\Jobs\RebuildReferenceJob($repository->table()))
-            ->onQueue('high');
+        \Illuminate\Support\Facades\Log::info('kura cache miss', ['table' => $repository->table()]);
+        \Illuminate\Support\defer(fn () => app(\Kura\KuraManager::class)->rebuild($repository->table()));
     },
 ],
 ```
 
-The closure receives the `CacheRepository` for the affected table. It is called synchronously in the request that detected the cache miss — keep it fast (dispatch, don't process).
+The closure receives the `CacheRepository` for the affected table. It is called synchronously in the request that detected the cache miss — keep it fast. Build the cache in this process: a queue worker has its own APCu, which the web server never reads.
 
 ### 4. Per-table TTL — `config tables`
 

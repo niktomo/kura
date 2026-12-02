@@ -21,10 +21,10 @@ class HttpWarmClientTest extends TestCase
     /**
      * @param  array<string, mixed>  $warm
      */
-    private static function config(array $warm, string $appUrl = 'http://app.test'): KuraConfig
+    private static function config(array $warm): KuraConfig
     {
         return new KuraConfig(new Repository([
-            'app' => ['url' => $appUrl],
+            'app' => ['url' => 'https://example.com'],
             'kura' => ['lock_ttl' => 60, 'warm' => $warm],
         ]));
     }
@@ -34,8 +34,8 @@ class HttpWarmClientTest extends TestCase
      */
     public static function requests(): iterable
     {
-        yield 'tables and version' => [['products', 'categories'], 'v2.0.0', 'http://app.test/kura/warm?tables=products%2Ccategories&version=v2.0.0&strategy=sync'];
-        yield 'all tables, current version' => [[], null, 'http://app.test/kura/warm?strategy=sync'];
+        yield 'tables and version' => [['products', 'categories'], 'v2.0.0', 'http://127.0.0.1/kura/warm?tables=products%2Ccategories&version=v2.0.0'];
+        yield 'all tables, current version' => [[], null, 'http://127.0.0.1/kura/warm'];
     }
 
     /**
@@ -43,7 +43,7 @@ class HttpWarmClientTest extends TestCase
      */
     #[Test]
     #[DataProvider('requests')]
-    public function warm_posts_a_synchronous_warm_request_with_the_token(array $tables, ?string $version, string $expectedUrl): void
+    public function warm_posts_a_warm_request_with_the_token(array $tables, ?string $version, string $expectedUrl): void
     {
         // Arrange
         $http = new Factory;
@@ -61,23 +61,23 @@ class HttpWarmClientTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string|null, string, string}>
+     * @return iterable<string, array{string|null, string}>
      */
     public static function baseUrls(): iterable
     {
-        yield 'warm.url unset: the application URL' => [null, 'http://app.test', 'http://app.test/kura/warm?strategy=sync'];
-        yield 'warm.url set: that URL' => ['http://127.0.0.1:8080/', 'http://app.test', 'http://127.0.0.1:8080/kura/warm?strategy=sync'];
-        yield 'application URL with a sub path' => [null, 'http://app.test/shop/', 'http://app.test/shop/kura/warm?strategy=sync'];
+        yield 'warm.url unset: this server, not app.url (which may lead to another server)' => [null, 'http://127.0.0.1/kura/warm'];
+        yield 'warm.url set: that URL' => ['http://127.0.0.1:8080/', 'http://127.0.0.1:8080/kura/warm'];
+        yield 'warm.url with a sub path' => ['http://localhost/shop/', 'http://localhost/shop/kura/warm'];
     }
 
     #[Test]
     #[DataProvider('baseUrls')]
-    public function warm_sends_the_request_to_the_configured_url(?string $warmUrl, string $appUrl, string $expectedUrl): void
+    public function warm_sends_the_request_to_the_configured_url(?string $warmUrl, string $expectedUrl): void
     {
         // Arrange
         $http = new Factory;
         $http->fake(['*' => Factory::response(['message' => 'All tables warmed.'])]);
-        $client = HttpWarmClient::fromConfig($http, self::config(['enabled' => true, 'token' => 'secret', 'path' => '/kura/warm', 'url' => $warmUrl], $appUrl));
+        $client = HttpWarmClient::fromConfig($http, self::config(['enabled' => true, 'token' => 'secret', 'path' => '/kura/warm', 'url' => $warmUrl]));
 
         // Act
         $client->warm([], null);
@@ -96,7 +96,7 @@ class HttpWarmClientTest extends TestCase
 
         // Assert
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Warm request to http://app.test/kura/warm failed with HTTP 500: {"message":"Some tables failed."}');
+        $this->expectExceptionMessage('Warm request to http://127.0.0.1/kura/warm failed with HTTP 500: {"message":"Some tables failed."}');
 
         // Act
         $client->warm(['products'], null);

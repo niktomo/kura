@@ -164,8 +164,8 @@ APCu is per-process and per-server. Each server has its own APCu pool. There is 
 
 **Recommended approach:**
 
-- Run `kura:rebuild` on **every server** after data changes, with `KURA_WARM_URL` set to the server's own address (e.g. `http://127.0.0.1`). A request through the load balancer warms only the server it reaches.
-- A queued rebuild (`strategy=queue`) does not fan out: one worker processes the job and calls one URL, which warms one server.
+- Run `kura:rebuild` on **every server** after data changes. It calls the web server on its own machine (`http://127.0.0.1`, or `KURA_WARM_URL`). Do not point `KURA_WARM_URL` at the load balancer: a request through it warms only the server it reaches.
+- A rebuild started by a query (`sync`, `after_response`) fills the APCu of the server that found no cache, so each server heals itself.
 
 ---
 
@@ -173,7 +173,7 @@ APCu is per-process and per-server. Each server has its own APCu pool. There is 
 
 CLI and php-fpm are **separate processes**. `apc.enable_cli=1` only affects CLI (artisan, tests). The web worker uses a different ini.
 
-Their APCu memory is separate too: a cache an artisan command or a queue worker builds lives in that process's own APCu and is never seen by php-fpm. That is why `kura:rebuild` and queued rebuilds ask the web server to rebuild through the warm endpoint.
+Their APCu memory is separate too: a cache an artisan command or a queue worker builds lives in that process's own APCu and is never seen by php-fpm. That is why `kura:rebuild` asks the web server to rebuild through the warm endpoint.
 
 Ensure your FPM config also loads APCu:
 

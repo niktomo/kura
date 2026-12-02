@@ -6,15 +6,15 @@ namespace Kura\Tests\Feature;
 
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Application;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\PendingCommand;
 use Kura\CacheRepository;
 use Kura\Contracts\PaginatorFactoryInterface;
 use Kura\Contracts\VersionResolverInterface;
 use Kura\Facades\Kura;
-use Kura\Jobs\RebuildCacheJob;
 use Kura\KuraManager;
 use Kura\KuraServiceProvider;
 use Kura\Store\ArrayStore;
@@ -22,8 +22,10 @@ use Kura\Store\StoreInterface;
 use Kura\Tests\Support\InMemoryLoader;
 use Kura\Tests\Support\ResolvesApplication;
 use Kura\Tests\Support\SpyPaginatorFactory;
+use Kura\Tests\Support\TtlRecordingStore;
 use Orchestra\Testbench\Attributes\DefineEnvironment;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -268,50 +270,110 @@ class KuraServiceProviderTest extends TestCase
     }
 
     // -------------------------------------------------------------------------
-    // Rebuild strategy: queue
+    // Rebuild strategy: after_response
     // -------------------------------------------------------------------------
 
-    protected function useQueueRebuildStrategy(Application $app): void
+    protected function useAfterResponseRebuildStrategy(Application $app): void
     {
-        $app['config']->set('cache.default', 'array');
-        $app['config']->set('kura.rebuild.strategy', 'queue');
-        $app['config']->set('kura.warm.enabled', true);
-        $app['config']->set('kura.warm.token', 'test-secret-token');
+        $app['config']->set('kura.rebuild.strategy', 'after_response');
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function responseStatuses(): iterable
+    {
+        yield 'successful response' => [200];
+        yield 'error response' => [500];
     }
 
     #[Test]
-    #[DefineEnvironment('useQueueRebuildStrategy')]
-    public function queue_strategy_queues_one_rebuild_job_however_often_the_cold_table_is_queried(): void
+    #[DefineEnvironment('useAfterResponseRebuildStrategy')]
+    #[DataProvider('responseStatuses')]
+    public function after_response_strategy_rebuilds_once_after_the_response_in_the_same_process(int $status): void
     {
-        // Given: rebuild.strategy = queue。items は登録済みだがキャッシュは構築していない
-        Queue::fake();
-        $this->application()->make(KuraManager::class)->register('items', new InMemoryLoader([['id' => 1, 'name' => 'A']]));
+        // Given: rebuild.strategy = after_response。items は登録済みだがキャッシュは無い。ストアは書き込みを記録する
+        $store = new TtlRecordingStore;
+        $this->application()->instance(StoreInterface::class, $store);
+        $this->application()->forgetInstance(KuraManager::class);
+        $manager = $this->application()->make(KuraManager::class);
+        $manager->register('items', new InMemoryLoader([['id' => 1, 'name' => 'A']]));
+        $builtBeforeResponse = null;
+        Route::get('/items', static function () use ($manager, $store, $status, &$builtBeforeResponse): JsonResponse {
+            $items = $manager->table('items')->get();
+            $manager->table('items')->get();
+            $builtBeforeResponse = $store->getPks('items', 'v1');
 
-        // When: ジョブが処理される前に、items を 3 回問い合わせる
-        $first = Kura::table('items')->get();
-        Kura::table('items')->get();
-        Kura::table('items')->get();
+            return new JsonResponse($items, $status);
+        });
 
-        // Then: 再構築のジョブは 1 件だけ積まれ、問い合わせにはデータ元から答える
-        Queue::assertPushed(RebuildCacheJob::class, 1);
-        $this->assertSame([['id' => 1, 'name' => 'A']], $first, 'キャッシュが無い間もデータ元から正しい結果が返ること');
-    }
+        // When: 1 回のリクエストの中で 2 回問い合わせる
+        $response = $this->getJson('/items');
 
-    protected function useQueueRebuildStrategyWithoutWarmEndpoint(Application $app): void
-    {
-        $app['config']->set('kura.rebuild.strategy', 'queue');
-        $app['config']->set('kura.warm.enabled', false);
+        // Then
+        $response->assertStatus($status);
+        $response->assertExactJson([['id' => 1, 'name' => 'A']]);
+        $this->assertFalse($builtBeforeResponse, 'レスポンスを返す前には作り直さず、リクエストを待たせないこと');
+        $this->assertSame([1], $store->getPks('items', 'v1'), 'レスポンスの後に、このプロセスでキャッシュが作られること（エラーのレスポンスでも）');
+        $this->assertCount(1, $store->pksTtls, '2 回問い合わせても、作り直しは 1 回だけであること');
     }
 
     #[Test]
-    #[DefineEnvironment('useQueueRebuildStrategyWithoutWarmEndpoint')]
-    public function queue_strategy_requires_the_warm_endpoint(): void
+    #[DefineEnvironment('useAfterResponseRebuildStrategy')]
+    public function after_response_strategy_skips_the_rebuild_when_the_cache_was_built_during_the_request(): void
     {
-        // Given: rebuild.strategy = queue だが warm エンドポイントは無効（ジョブが Web サーバーに頼めない）
+        // Given: rebuild.strategy = after_response。items は登録済みだがキャッシュは無い
+        $store = new TtlRecordingStore;
+        $this->application()->instance(StoreInterface::class, $store);
+        $this->application()->forgetInstance(KuraManager::class);
+        $manager = $this->application()->make(KuraManager::class);
+        $manager->register('items', new InMemoryLoader([['id' => 1, 'name' => 'A']]));
+        Route::get('/items', static function () use ($manager): JsonResponse {
+            $items = $manager->table('items')->get();
+            // 他のリクエストが、このレスポンスより先にキャッシュを作り終えた
+            $manager->rebuild('items');
 
-        // Then: 有効にすべき設定を示して失敗する
+            return new JsonResponse($items);
+        });
+
+        // When
+        $this->getJson('/items')->assertOk();
+
+        // Then
+        $this->assertCount(1, $store->pksTtls, 'キャッシュが既にあれば、レスポンスの後に作り直さないこと');
+    }
+
+    protected function useRemovedQueueRebuildStrategy(Application $app): void
+    {
+        $app['config']->set('kura.rebuild.strategy', 'queue');
+    }
+
+    #[Test]
+    #[DefineEnvironment('useRemovedQueueRebuildStrategy')]
+    public function the_removed_queue_strategy_is_rejected_with_the_strategy_to_use_instead(): void
+    {
+        // Given: 0.12.0 で削除した rebuild.strategy = queue（ワーカーの APCu は Web サーバーのものではない）
+
+        // Then: 代わりの after_response を示して失敗する
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('kura.warm.enabled');
+        $this->expectExceptionMessage("'after_response'");
+
+        // When
+        $this->application()->make(KuraManager::class);
+    }
+
+    protected function useUnknownRebuildStrategy(Application $app): void
+    {
+        $app['config']->set('kura.rebuild.strategy', 'later');
+    }
+
+    #[Test]
+    #[DefineEnvironment('useUnknownRebuildStrategy')]
+    public function an_unknown_rebuild_strategy_is_rejected(): void
+    {
+        // Then: 黙って sync として扱わず、使える値を示して失敗する
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('kura.rebuild.strategy');
 
         // When
         $this->application()->make(KuraManager::class);

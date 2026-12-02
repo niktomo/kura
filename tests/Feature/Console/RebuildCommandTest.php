@@ -31,7 +31,6 @@ class RebuildCommandTest extends TestCase
     #[\Override]
     protected function defineEnvironment($app): void
     {
-        $app['config']->set('app.url', 'http://app.test');
         $app['config']->set('kura.warm.enabled', true);
         $app['config']->set('kura.warm.token', 'test-secret-token');
     }
@@ -59,10 +58,10 @@ class RebuildCommandTest extends TestCase
             ->assertExitCode(0)
             ->run();
 
-        // Then: Web サーバーに、その場で作り直す（strategy=sync）依頼が 1 件だけ送られている
+        // Then: このサーバー自身（既定 http://127.0.0.1）の warm エンドポイントに、依頼が 1 件だけ送られている
         Http::assertSentCount(1);
         Http::assertSent(static fn (Request $request): bool => $request->method() === 'POST'
-            && $request->url() === 'http://app.test/kura/warm?tables=users&version=v2.0.0&strategy=sync'
+            && $request->url() === 'http://127.0.0.1/kura/warm?tables=users&version=v2.0.0'
             && $request->hasHeader('Authorization', 'Bearer test-secret-token'));
     }
 

@@ -8,12 +8,12 @@ use Illuminate\Http\Client\Factory;
 use Kura\KuraConfig;
 
 /**
- * Calls the warm endpoint (POST kura.warm.path, Bearer kura.warm.token) with strategy=sync,
- * so the web process that handles the request rebuilds the cache.
+ * Calls the warm endpoint (POST kura.warm.path, Bearer kura.warm.token), so the web process
+ * that handles the request rebuilds the cache.
  *
- * The endpoint is reached at kura.warm.url, or at app.url when that is unset. Each web server
- * has its own APCu: with several servers, a request through the load balancer warms only the
- * server it reaches, so point kura.warm.url at the server itself (e.g. http://127.0.0.1).
+ * Each web server has its own APCu, so the endpoint is reached on this server: at kura.warm.url,
+ * or at http://127.0.0.1 when that is unset. app.url is not used: through a load balancer it
+ * may reach, and warm, another server.
  */
 final readonly class HttpWarmClient implements WarmClientInterface
 {
@@ -44,7 +44,7 @@ final readonly class HttpWarmClient implements WarmClientInterface
             );
         }
 
-        $baseUrl = $config->nullableString('kura.warm.url') ?? $config->string('app.url', 'http://localhost');
+        $baseUrl = $config->nullableString('kura.warm.url') ?? 'http://127.0.0.1';
         $path = $config->string('kura.warm.path', 'kura/warm');
 
         return new self(
@@ -59,17 +59,16 @@ final readonly class HttpWarmClient implements WarmClientInterface
     #[\Override]
     public function warm(array $tables, ?string $version): string
     {
-        $query = array_filter(
+        $query = http_build_query(array_filter(
             ['tables' => implode(',', $tables), 'version' => $version ?? ''],
             static fn (string $value): bool => $value !== '',
-        );
-        $query['strategy'] = 'sync';
+        ));
 
         $response = $this->http
             ->withToken($this->token)
             ->acceptJson()
             ->timeout($this->timeoutSeconds)
-            ->post($this->endpoint.'?'.http_build_query($query));
+            ->post($query === '' ? $this->endpoint : $this->endpoint.'?'.$query);
 
         if (! $response->successful()) {
             throw new \RuntimeException(sprintf(

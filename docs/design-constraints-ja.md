@@ -79,20 +79,20 @@ $this->app->bind(VersionResolverInterface::class, MyVersionResolver::class);
 
 ### 3. Rebuild のディスパッチ — `strategy: callback`
 
-Horizon の優先キューやマルチテナントのディスパッチなど、独自のルーティングが必要な場合:
+テレメトリや間引きなど、rebuild の前後に独自の処理が必要な場合:
 
 ```php
 // config/kura.php
 'rebuild' => [
     'strategy' => 'callback',
     'callback' => static function (\Kura\CacheRepository $repository): void {
-        dispatch(new \App\Jobs\RebuildReferenceJob($repository->table()))
-            ->onQueue('high');
+        \Illuminate\Support\Facades\Log::info('kura cache miss', ['table' => $repository->table()]);
+        \Illuminate\Support\defer(fn () => app(\Kura\KuraManager::class)->rebuild($repository->table()));
     },
 ],
 ```
 
-クロージャーはキャッシュミスを検出したリクエスト内で同期的に呼ばれます。処理は素早く完了させてください（dispatch だけして、実処理はジョブ内で行う）。
+クロージャーはキャッシュミスを検出したリクエスト内で同期的に呼ばれます。処理は素早く完了させてください。キャッシュはこのプロセスで作ってください。キューワーカーは別の APCu を持っていて、Web サーバーからは見えません。
 
 ### 4. テーブル単位の TTL — `config tables`
 

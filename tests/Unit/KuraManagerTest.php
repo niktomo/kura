@@ -10,6 +10,7 @@ use Kura\KuraManager;
 use Kura\ReferenceQueryBuilder;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
+use Kura\Tests\Support\TtlRecordingStore;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -357,6 +358,27 @@ class KuraManagerTest extends TestCase
         $ids = $this->store->getPks('products', 'v1');
         $this->assertIsArray($ids, 'Per-table config rebuild should store ids');
         $this->assertSame([1], $ids, 'Per-table config rebuild should store correct ids');
+    }
+
+    #[Test]
+    public function a_rebuild_started_by_a_query_on_a_table_without_cache_uses_the_configured_ttls(): void
+    {
+        // Arrange
+        $store = new TtlRecordingStore;
+        $manager = new KuraManager(
+            store: $store,
+            defaultTtl: ['pks' => 100, 'record' => 200],
+            lockTtl: 30,
+            tableConfigs: ['products' => ['ttl' => ['pks' => 150]]],
+        );
+        $manager->register('products', new InMemoryLoader([['id' => 1, 'name' => 'Widget']]));
+
+        // Act
+        $manager->table('products')->get();
+
+        // Assert
+        $this->assertSame([150], $store->pksTtls, 'The self-healing rebuild must write pks with the table\'s configured TTL');
+        $this->assertSame([30], $store->lockTtls, 'The self-healing rebuild must hold the lock for the configured lock TTL');
     }
 
     // -------------------------------------------------------------------------

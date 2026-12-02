@@ -7,7 +7,6 @@ namespace App\Http\Controllers\Kura;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Kura\Http\Controllers\WarmController as KuraWarmController;
-use Kura\KuraConfig;
 use Kura\KuraManager;
 
 /**
@@ -23,8 +22,8 @@ use Kura\KuraManager;
 class WarmController extends KuraWarmController
 {
     #[\Override]
-    public function __invoke(Request $request, KuraManager $manager, KuraConfig $config): JsonResponse
+    public function __invoke(Request $request, KuraManager $manager): JsonResponse
     {
-        return parent::__invoke($request, $manager, $config);
+        return parent::__invoke($request, $manager);
     }
 }
