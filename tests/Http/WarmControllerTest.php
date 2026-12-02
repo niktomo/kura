@@ -122,6 +122,35 @@ class WarmControllerTest extends TestCase
         $response->assertJsonCount(1, 'tables');
     }
 
+    public function test_warm_rejects_tables_given_as_an_array(): void
+    {
+        // Given: products table is registered
+        // When: tables is sent as an array (tables[]=products) instead of a comma-separated string
+        $response = $this->postJson('/kura/warm?tables[]=products', [], [
+            'Authorization' => 'Bearer test-secret-token',
+        ]);
+
+        // Then: the request is rejected instead of failing with a server error
+        $response->assertStatus(422);
+        $response->assertJson(['message' => 'The version and tables query parameters must be strings.']);
+    }
+
+    public function test_warm_is_reported_as_not_configured_when_the_token_is_null(): void
+    {
+        // Given: KURA_WARM_TOKEN=null in .env makes the configured token null
+        $app = $this->app ?? $this->fail('The application must be booted');
+        $app['config']->set('kura.warm.token', null);
+
+        // When
+        $response = $this->postJson('/kura/warm', [], [
+            'Authorization' => 'Bearer anything',
+        ]);
+
+        // Then: treated like an empty token, not compared against the request
+        $response->assertStatus(403);
+        $response->assertJson(['message' => 'Warm endpoint is not configured. Set kura.warm.token.']);
+    }
+
     public function test_warm_with_version_override(): void
     {
         // Given: products table is registered
