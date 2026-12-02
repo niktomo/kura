@@ -29,7 +29,7 @@ Kura provides a QueryBuilder-compatible API backed by APCu (in-process memory), 
 ## Requirements
 
 - PHP ^8.3 (tested on 8.3, 8.4, 8.5 and 8.6)
-- Laravel ^13.0
+- Laravel ^13.0 (on PHP 8.2 or Laravel 11 / 12, use the 0.9 line: `composer require niktomo/kura:^0.9`)
 - APCu extension (`pecl install apcu`). On PHP 8.6, APCu 5.1.28 — the latest release — does not build; until a release supports 8.6, build APCu from its [master branch](https://github.com/krakjoe/apcu).
 
 > **Laravel Octane is not yet supported.** Persistent processes require per-request state reset (version resolver, override) that is not yet implemented. Octane support is planned for v1.0.

@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.10.0] - Unreleased
+## [0.10.0] - 2026-12-02
+
+Includes the fixes released in 0.9.2.
 
 ### Changed (BREAKING)
 - Minimum PHP version raised from 8.2 to **8.3**. Users on PHP 8.2 should stay on `0.9.*`.
@@ -37,6 +39,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README (en/ja): requirements and badge updated to PHP 8.3+ (tested on 8.3–8.6), with a note that APCu 5.1.28 does not build on PHP 8.6 yet. The Benchmarks section gives the `docker compose` command that reproduces its figures.
 - Inline `@var` annotations that only asserted the type of configuration, request, console, YAML, database or APCu values are replaced by checks; those on local accumulators are removed. Inline `@var` remains only on the where-clause arrays.
 - Tests are split into `tests/Unit` (no external dependency) and `tests/Feature` (Testbench, database, files, APCu), as in the other niktomo packages. Unit tests check behaviour rather than declared types or internal properties, and feature tests cover wiring only: `KuraIntegrationTest` went from 36 tests to 3 because its per-operator cases duplicated unit tests. Every assertion states what it checks, `assert()` and inline `@var` are gone from the tests, and a few tests that could not fail for a broken implementation were tightened (`implode()` default glue with one record, `whereAll()` with no match only). New: `ApcuStoreTest` and `CachedVersionResolverApcuTest` against real APCu (skipped when unavailable), unit tests for the auth middleware, `KuraConfig` and `.env` rewriting, and feature tests for `kura:token`. The callback rebuild-strategy test built a `CacheProcessor` by hand and never read the configuration; it now sets `kura.rebuild.strategy = callback` and checks that the configured callable receives the table. The CSV auto-discovery tests set their configuration before boot instead of calling `boot()` a second time, remove their temporary directories even when an assertion fails, and are two scenarios instead of four. The lazy-subquery test counts calls, so it fails if the subquery runs when the query is built. Unit tests use `// Arrange` / `// Act` / `// Assert` and feature tests `// Given` / `// When` / `// Then`, and test methods use the `#[Test]` attribute instead of the `test_` prefix.
+
+## [0.9.2] - 2026-12-02
+
+### Fixed
+- `whereRowValuesIn()` and composite indexes joined column values with `|` without escaping, so a value containing `|` could match another tuple: the record `('x|y', 'z')` was returned for the tuple `('x', 'y|z')`, and a composite index returned it as a candidate. Values are now joined by `Kura\Support\CompositeKey`, which escapes `\` and `|`. Keys of values without either character are unchanged; if a composite-indexed column holds `|` or `\`, rebuild the cache after upgrading.
+- The APCu rebuild lock is released only by the process that holds it. `acquireLock()` stores a random token and `releaseLock()` deletes the lock only while that token is still in place. Before, a rebuild that outlived `lock_ttl` deleted, when it finished, the lock another process had taken in the meantime, so a third process could start yet another rebuild. `StoreInterface` documents this contract, and the README and `config/kura.php` explain what happens when a rebuild outlives `lock_ttl`.
+- `POST /kura/warm?tables[]=…` returned 500; `version` and `tables` given as arrays now get a 422.
+- With `KURA_WARM_TOKEN=null` in `.env`, every authenticated warm request returned 500, because `hash_equals()` received null. A null token now counts as not configured (403), like an empty one.
+- `kura:token` only treats an active `KURA_WARM_TOKEN=` line as existing. A commented-out line or a key such as `OLD_KURA_WARM_TOKEN` made it report "Token written to .env" without writing anything. It also no longer inserts a blank line when appending.
+
+### Changed
+- CI also runs on the `0.9.x` maintenance branch. Every Laravel 11 release now has a security advisory, which Composer refuses to install by default; the Laravel 11 job sets `COMPOSER_NO_SECURITY_BLOCKING` to keep checking compatibility.
 
 ## [0.9.1] - 2026-03-29
 
@@ -136,5 +150,8 @@ Initial release.
 - Partial AND index resolution — skips non-indexable AND conditions rather than abandoning index use entirely
 - `orderBy` double-fetch eliminated — `idsMap` passed to cursor for inline consistency check
 
-[Unreleased]: https://github.com/tomonori/kura/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/tomonori/kura/releases/tag/v0.1.0
+[Unreleased]: https://github.com/niktomo/kura/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/niktomo/kura/compare/v0.9.1...v0.10.0
+[0.9.2]: https://github.com/niktomo/kura/compare/v0.9.1...v0.9.2
+[0.9.1]: https://github.com/niktomo/kura/compare/v0.9.0...v0.9.1
+[0.9.0]: https://github.com/niktomo/kura/releases/tag/v0.9.0
