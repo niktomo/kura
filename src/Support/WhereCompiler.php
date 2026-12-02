@@ -339,7 +339,7 @@ final class WhereCompiler
                 }
                 $parts[] = (string) $v;
             }
-            $in = isset($tupleSet[implode('|', $parts)]);
+            $in = isset($tupleSet[CompositeKey::of($parts)]);
 
             return $not ? ! $in : $in;
         };

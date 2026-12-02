@@ -6,6 +6,7 @@ namespace Kura\Index;
 
 use Kura\Exceptions\IndexInconsistencyException;
 use Kura\Store\StoreInterface;
+use Kura\Support\CompositeKey;
 
 /**
  * Resolves candidate IDs from stored indexes using where conditions.
@@ -205,8 +206,7 @@ final readonly class IndexResolver
             // Cartesian product of value groups → hashmap key lookups
             $ids = [];
             foreach ($this->cartesian($valueGroups) as $combo) {
-                $key = implode('|', $combo);
-                foreach ($map[$key] ?? [] as $id) {
+                foreach ($map[CompositeKey::of($combo)] ?? [] as $id) {
                     $ids[] = $id;
                 }
             }
@@ -280,8 +280,7 @@ final readonly class IndexResolver
 
         $idSet = [];
         foreach ($where['tuples'] as $tuple) {
-            $key = implode('|', array_map(strval(...), $tuple));
-            foreach ($map[$key] ?? [] as $id) {
+            foreach ($map[CompositeKey::of($tuple)] ?? [] as $id) {
                 $idSet[$id] = true;
             }
         }
