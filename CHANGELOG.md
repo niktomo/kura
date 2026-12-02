@@ -12,20 +12,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed (BREAKING)
 - Minimum PHP version raised from 8.2 to **8.3**. Users on PHP 8.2 should stay on `0.9.*`.
 - **Laravel 11 and 12 support dropped**; `illuminate/*` is now `^13.0` (Laravel 13's own minimum is PHP 8.3). Laravel 11 is past its security-fix window — every 11.x release carries a security advisory, so Composer refuses to install it with default audit settings — and Laravel 12 is out of bug-fix support. Users on Laravel 11 / 12 should stay on `0.9.*`.
+- Configuration values are type-checked. A `kura.*` value of the wrong type now throws `InvalidArgumentException` naming the key (for example `Configuration value for key [kura.lock_ttl] must be an integer, string given.`) instead of being coerced. Integers still accept digit-only strings such as those returned by `env()`, and booleans accept `0` / `1` / `'true'` / `'false'`.
+- `KuraAuthMiddleware` receives `KuraConfig` through its constructor, and `WarmController::__invoke()` / `TokenCommand::handle()` take it as an extra parameter. The container injects it; code that constructs these classes by hand must pass it. The publishable `WarmController` stub is updated the same way.
 - `CsvLoader`, `EloquentLoader`, `QueryBuilderLoader`, `CsvVersionResolver`, `DatabaseVersionResolver`, `IndexBuilder` and `IndexResolver` are now `final readonly class`. Constructors, public methods and behaviour are unchanged; dynamic properties can no longer be attached to their instances.
 
+### Added
+- `Kura\KuraConfig` — typed, validated access to the `kura.*` configuration.
+
 ### Fixed
+- With `KURA_WARM_TOKEN=null` in `.env`, an authenticated warm request returned 500; a null token now counts as not configured (403).
+- `POST /kura/warm?tables[]=…` returned 500; `version` and `tables` given as arrays now get a 422.
+- `kura:token` only treats an active `KURA_WARM_TOKEN=` line as existing. A commented-out line or a key such as `OLD_KURA_WARM_TOKEN` made it report "Token written to .env" without writing anything. It also no longer inserts a blank line when appending.
+- `CachedVersionResolver` checks the version rows it reads from APCu and reloads them from the source when they have another shape (for example, written by an older kura during a deploy). Such data used to end in a `TypeError`.
 - The APCu rebuild lock is released only by the process that holds it. `acquireLock()` stores a random token and `releaseLock()` deletes the lock only while that token is still in place. Before, a rebuild that outlived `lock_ttl` deleted, when it finished, the lock another process had taken in the meantime, so a third process could start yet another rebuild. `StoreInterface` documents this contract, and the README and `config/kura.php` explain what happens when a rebuild outlives `lock_ttl`.
 
 ### Changed
-- Every PHP file — `src/`, `tests/`, `config/`, the publishable `stubs/` and `examples/` — declares `strict_types=1`. The test suite and PHPStan pass unchanged, so no internal call relied on scalar coercion.
+- Every PHP file — `src/`, `tests/`, `config/`, the publishable `stubs/` and `examples/` — declares `strict_types=1`. Values from configuration, requests, console input, YAML, the database and APCu, which could reach typed calls without being coerced any more, are now checked first (see Fixed and BREAKING above).
 - Pint now enforces `declare_strict_types` (it was explicitly disabled), so a file without the declaration fails `pint --test` in CI and `pint` adds it.
 - Methods that implement an interface or override a parent method carry `#[\Override]`. PHPStan's `checkMissingOverrideMethodAttribute` is enabled so a missing attribute fails CI.
 - PHPStan no longer pins `phpVersion: 80400`; it now reads the minimum version from `composer.json`, so syntax newer than the lowest supported PHP is reported.
 - Modernised idioms: `??=`, first-class callables (`strval(...)`), `static fn` arrow functions, and `CacheProcessor::$rebuildDispatcher` is now `readonly`.
 - CI matrix is now PHP 8.3 / 8.4 / 8.5 on Laravel 13 (Laravel 11 / 12 jobs removed); `orchestra/testbench` `^11.0`, `phpunit/phpunit` `^12.5|^13.0` (PHPUnit 13 needs PHP 8.4.1+, so the PHP 8.3 job runs PHPUnit 12.5), `actions/checkout@v5`.
 - README (en/ja): requirements and badge updated to PHP 8.3+.
-- Tests: `tests/Store/ApcuStoreTest` exercises `ApcuStore` against real APCu (skipped when the extension is unavailable).
+- Inline `@var` annotations that only asserted the type of configuration, request, console, YAML, database or APCu values are replaced by checks; those on local accumulators are removed. Inline `@var` remains only on the where-clause arrays.
+- Tests are split into `tests/Unit` (no external dependency) and `tests/Feature` (Testbench, database, files, APCu), as in the other niktomo packages. Unit tests check behaviour rather than declared types or internal properties, and feature tests cover wiring only: `KuraIntegrationTest` went from 36 tests to 3 because its per-operator cases duplicated unit tests. `assert()` and inline `@var` are gone from the tests. New: `ApcuStoreTest` and `CachedVersionResolverApcuTest` against real APCu (skipped when unavailable), unit tests for the auth middleware, `KuraConfig` and `.env` rewriting, and feature tests for `kura:token`.
 
 ## [0.9.1] - 2026-03-29
 

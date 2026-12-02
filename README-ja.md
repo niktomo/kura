@@ -392,6 +392,8 @@ Kura のスコープは意図的に絞られています。中心となる操作
 
 全オプションは [`config/kura.php`](config/kura.php) にあります。以下は完全なリファレンスです。
 
+設定値は Kura が読むときに型を検査します。型が違うと、キー名入りの `InvalidArgumentException` になります。整数は数字だけの文字列（`env()` が返す形）でも、真偽値は `0` / `1` / `'true'` / `'false'` でも指定できます。
+
 ```php
 return [
     // APCu キープレフィックス

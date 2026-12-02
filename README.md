@@ -392,6 +392,8 @@ See [Design Constraints](docs/design-constraints.md) for extension patterns, mem
 
 All options are in [`config/kura.php`](config/kura.php). Below is the complete reference.
 
+Values are type-checked when Kura reads them: a value of the wrong type throws `InvalidArgumentException` naming the key. Integers may also be given as digit-only strings (as `env()` returns them), and booleans as `0` / `1` / `'true'` / `'false'`.
+
 ```php
 return [
     // APCu key prefix
