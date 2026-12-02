@@ -31,7 +31,7 @@ src/
 │   ├── VersionResolverInterface.php   Common interface for version resolution
 │   └── VersionsLoaderInterface.php    Interface for loading all version rows
 ├── Console/
-│   ├── RebuildCommand.php             artisan kura:rebuild
+│   ├── RebuildCommand.php             artisan kura:rebuild (asks the web server through WarmClientInterface)
 │   └── TokenCommand.php               artisan kura:token (generate Bearer token)
 ├── Exceptions/
 │   ├── CacheInconsistencyException.php
@@ -45,8 +45,11 @@ src/
 │   │   ├── BatchFinderInterface.php   Abstraction for batch lookup (testable)
 │   │   ├── BatchSummary.php           Read-only DTO for batch progress
 │   │   └── LaravelBatchFinder.php     Production impl wrapping Bus::findBatch()
-│   └── Middleware/
-│       └── KuraAuthMiddleware.php     Bearer token auth for warm routes
+│   ├── Middleware/
+│   │   └── KuraAuthMiddleware.php     Bearer token auth for warm routes
+│   └── Warm/
+│       ├── WarmClientInterface.php    How kura:rebuild and RebuildCacheJob reach the web server
+│       └── HttpWarmClient.php         Default impl: POST to the warm endpoint with strategy=sync
 ├── Index/
 │   ├── IndexDefinition.php            Index definition DTO (unique / non-unique)
 │   ├── IndexBuilder.php               Index construction (sorting, composite)
@@ -140,10 +143,11 @@ HTTP Request
 ### Initial Load / Cache Rebuild
 
 ```
-artisan kura:rebuild
-  └─ KuraManager::rebuild($table)
+artisan kura:rebuild / RebuildCacheJob (CLI or worker — its APCu is not the web server's)
+  └─ WarmClientInterface::warm()  →  POST /kura/warm?strategy=sync
 
-RebuildCacheJob (async)
+WarmController (web server) / first query on a table without cache (strategy=sync)
+  └─ KuraManager::rebuild($table)
   └─ Loader::load()                     ← Streams records via Generator
        └─ apcu_store({version}:record:{id})  ← Writes one record at a time
        └─ apcu_store({version}:ids)          ← Bulk write after loop
@@ -286,7 +290,9 @@ BinarySearch
 
 ```
 RebuildCacheJob
-  └─ Delegates to KuraManager::rebuild()
+  └─ Asks the web server to rebuild its table: WarmClientInterface::warm([$table], $version)
+     (the worker's APCu is not the web server's, so it does not rebuild itself)
+     ShouldBeUnique per table + version (self-healing does not pile up jobs)
      tries: 3 (overridable via config)
      Executes per table
      Optional $version parameter for version override
@@ -297,9 +303,11 @@ RebuildCacheJob
 ```
 WarmController (POST /kura/warm)
   └─ Rebuilds cache for all registered tables (or specified subset)
-     strategy=sync  → sequential rebuild, returns 200
-     strategy=queue → Bus::batch() dispatch, returns 202 with batch_id
-     Customizable: publish with vendor:publish --tag=kura-controllers
+     strategy (query parameter, else rebuild.strategy):
+     strategy=sync  → sequential rebuild in this web process, returns 200
+     strategy=queue → Bus::batch() dispatch, returns 202 with batch_id;
+                      each job calls this endpoint again with strategy=sync
+     Customizable: vendor:publish --tag=kura-controllers copies subclasses to extend
 
 WarmStatusController (GET /kura/warm/status/{batchId})
   └─ Returns progress of a queued warm batch

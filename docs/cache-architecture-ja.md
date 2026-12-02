@@ -582,12 +582,21 @@ APCu は **PHP-FPM のプロセスプール内（または CLI プロセス内�
 - デプロイ後、各サーバーが独立してキャッシュを再構築する（pks が消えた最初のリクエストで自動
   トリガー、または各サーバーに `POST /kura/warm` を呼ぶ）
 - 1台のバージョン変更は他のサーバーに伝播しない — バージョン解決はサーバーごと・リクエストごと
-- **推奨**: デプロイ後に各サーバーで warm エンドポイント（または `artisan kura:rebuild`）を呼ぶ
+- **推奨**: デプロイ後に各サーバーで `artisan kura:rebuild` を実行する（`KURA_WARM_URL` にはそのサーバー自身
+  （例: `http://127.0.0.1`）を設定）。または各サーバーの warm エンドポイントを直接呼ぶ
+
+#### CLI とキューワーカーは別の APCu を持つ
+
+APCu のメモリは 1 つの PHP のプロセス群に属する。php-fpm（または Octane / FrankenPHP）はワーカー間で共有
+するが、artisan コマンドやキューワーカーは別のプロセスで、自分の APCu を持つ。そこで作ったキャッシュは
+Web サーバーからは見えず、CLI のコマンドの APCu はコマンドが終わると消える。
+そのため、キャッシュは Web サーバーが作る必要がある。必要になったときに作る（`rebuild.strategy = sync`）か、
+warm エンドポイントを通して作らせる（`kura:rebuild` とキュー経由の rebuild は HTTP でこれを呼ぶ）。
 
 #### APCu は PHP CLI ではデフォルト無効
 
 APCu の CLI での利用はデフォルトで無効（`apc.enable_cli=0`）。
-`kura:rebuild` などの artisan コマンドで使う場合は有効化が必要:
+テストなど、CLI から APCu を使うコードでは有効化が必要（`kura:rebuild` には不要）:
 
 ```ini
 ; .docker/kura.ini または php.ini
@@ -741,12 +750,12 @@ get() / first() — キャッシュミス検知
 
 レイテンシ: 初回ミス = Loader 読み込み時間 + キャッシュ書き込み時間
 Queue:      不要
-利用シーン: 開発、小規模データ、Queue なし環境
+利用シーン: 既定。Web サーバーが複数台でも使える（各サーバーが自分のキャッシュを作る）
 ```
 
 ---
 
-#### strategy: queue ⭐ 本番推奨
+#### strategy: queue
 
 ```php
 'rebuild' => [
@@ -757,25 +766,42 @@ Queue:      不要
         'retry'      => 3,
     ],
 ],
+'warm' => [
+    'enabled' => true,                         // 必須: ジョブは Web サーバーに rebuild を頼む
+    'token'   => env('KURA_WARM_TOKEN', ''),   // 必須
+    'url'     => env('KURA_WARM_URL'),         // ワーカーが Web サーバーに届く URL（null = APP_URL）
+],
 ```
+
+キューワーカーは自分の APCu を持つ別プロセスなので、ジョブが作ったキャッシュは Web サーバーからは
+見えない。そこでジョブは、warm エンドポイントを通して Web サーバーに rebuild を頼む
+（`WarmClientInterface`。既定は `HttpWarmClient`）:
 
 ```
 get() / first() — キャッシュミス検知
   │
-  ├─ dispatch(RebuildCacheJob)  ← 非同期、即時返却
+  ├─ dispatch(RebuildCacheJob)  ← テーブル + バージョンごとに一意。処理待ちの間は積まない
   └─ Loader から返却            ← 現在のリクエストはすぐに応答
 
-  [バックグラウンドワーカー]
+  [キューワーカー]
     RebuildCacheJob::handle()
+      └─ POST {warm.url}/kura/warm?tables={table}&strategy=sync   （Bearer warm.token）
+
+  [Web サーバー — そのリクエストを処理したプロセス]
+    WarmController（strategy=sync）
       └─ KuraManager::rebuild($table)
            └─ フラッシュ + ロード → APCu（ロック中、全体を通じて）
 
   次のリクエスト → APCu ヒット（通常の高速パス）
 
 レイテンシ: 初回ミス = Loader 読み込み時間のみ（キャッシュ書き込みのオーバーヘッドなし）
-Queue:      Laravel Queue 必須（Redis / SQS / database 等）
-利用シーン: 本番環境 — キャッシュミスが呼び出し元に透過的
+Queue:      Laravel Queue 必須（Redis / SQS / database 等）。一意性にはロック対応のキャッシュストアが必要
+利用シーン: Web サーバーが 1 台で、キャッシュミス時に rebuild を待たせたくない場合
 ```
+
+ジョブが温めるのは `warm.url` が届くサーバー。ロードバランサーの後ろに複数台ある場合、キャッシュが
+なかったサーバーとは限らない。複数台では `sync` を使い、デプロイ後は各サーバーで `kura:rebuild` を実行する。
+warm エンドポイントの設定に誤りがあれば、ワーカーで処理するときではなく、`KuraManager` の解決時に失敗する。
 
 ---
 
@@ -793,6 +819,9 @@ Horizon 優先キュー / Octane タスク / カスタムテレメトリなど�
     },
 ],
 ```
+
+キューに積んだジョブはワーカーで動き、その APCu は Web サーバーのものではない。ジョブの中で自分で rebuild
+せず、`app(\Kura\Http\Warm\WarmClientInterface::class)->warm([$table], null)` で Web サーバーに頼むこと。
 
 callable はリビルドが必要なテーブルの `CacheRepository` を受け取る。
 `strategy` が `'callback'` の場合、`callback` の設定は必須。省略するとコンテナ解決時に `InvalidArgumentException` が投げられる。
@@ -814,16 +843,17 @@ Queue:      任意
 
 | strategy | Queue 必要 | ミス時レイテンシ | 利用シーン |
 |---|---|---|---|
-| **sync** | 不要 | Loader + 再構築時間 | 開発 / 小規模 / Queue なし |
-| **queue** | 必要（Laravel Queue） | Loader のみ | 本番（推奨） |
+| **sync** | 不要 | Loader + 再構築時間 | 既定。Web サーバーが複数台 |
+| **queue** | 必要（Laravel Queue）+ warm エンドポイント | Loader のみ | Web サーバーが 1 台で、ミス時に待たせたくない |
 | **カスタム**（`app->extend`） | 任意 | 実装次第 | カスタムインフラ / Horizon |
 
 ---
 
 ## Warm エンドポイント
 
-`POST /kura/warm` は登録済みテーブル（または指定したテーブル）の APCu キャッシュを再構築する。
-デプロイ後にトラフィックが来る前に事前ウォームアップするのに使う。
+`POST /kura/warm` は登録済みテーブル（または指定したテーブル）の APCu キャッシュを、Web サーバーの中で
+再構築する。Web サーバーが読むキャッシュを作れるのはここだけ。`kura:rebuild` と `queue` 戦略は、HTTP で
+これを呼ぶ（`HttpWarmClient`）。デプロイ後にトラフィックが来る前に事前ウォームアップするのに使う。
 
 `config/kura.php` で有効化:
 
@@ -831,6 +861,7 @@ Queue:      任意
 'warm' => [
     'enabled'           => true,
     'token'             => env('KURA_WARM_TOKEN', ''),  // Bearer トークン（必須）
+    'url'               => env('KURA_WARM_URL'),         // kura:rebuild とキューのジョブが呼ぶ URL（null = APP_URL）
     'path'              => 'kura/warm',                  // URL パス
     'controller'        => \Kura\Http\Controllers\WarmController::class,
     'status_controller' => \Kura\Http\Controllers\WarmStatusController::class,
@@ -851,7 +882,8 @@ php artisan kura:token --force  # 確認なしで上書き
 php artisan vendor:publish --tag=kura-controllers
 ```
 
-カスタムクラスを config に指定:
+コピーされるコントローラーは Kura のコントローラーを継承しているので、処理は Kura が行い、パッケージの
+更新もそのまま反映される。`parent::__invoke()` の前後に認可・ログ・通知などを足す。カスタムクラスを config に指定:
 
 ```php
 'warm' => [
@@ -867,8 +899,9 @@ POST /kura/warm
 Authorization: Bearer {KURA_WARM_TOKEN}
 
 クエリパラメーター:
-  tables  — カンマ区切りのテーブル名（省略 = 全登録テーブル）
-  version — バージョンオーバーライド（例: v2.0.0）
+  tables   — カンマ区切りのテーブル名（省略 = 全登録テーブル）
+  version  — バージョンオーバーライド（例: v2.0.0）
+  strategy — sync または queue。rebuild.strategy より優先（kura:rebuild とキューのジョブは sync を送る）
 ```
 
 ### Strategy 別の挙動
@@ -894,10 +927,11 @@ POST /kura/warm
      }
 ```
 
-#### strategy: queue ⭐ 本番推奨
+#### strategy: queue
 
 テーブルごとに `RebuildCacheJob` を **Bus batch** として dispatch。即時返却（202）。
-Queue ワーカーがテーブルを並列処理する。
+各ジョブは自分のテーブルについて `strategy=sync` でこのエンドポイントを呼び直すので、テーブルは
+Web サーバーのプロセスの中で並列に再構築される。
 
 ```
 POST /kura/warm
@@ -914,9 +948,11 @@ POST /kura/warm
      }
 
   [Queue ワーカー — 並列]
-    Worker 1: RebuildCacheJob(stations) → rebuild
-    Worker 2: RebuildCacheJob(lines)    → rebuild
-    Worker 3: RebuildCacheJob(products) → rebuild
+    Worker 1: RebuildCacheJob(stations) → POST /kura/warm?tables=stations&strategy=sync
+    Worker 2: RebuildCacheJob(lines)    → POST /kura/warm?tables=lines&strategy=sync
+    Worker 3: RebuildCacheJob(products) → POST /kura/warm?tables=products&strategy=sync
+
+  [Web サーバー] 各リクエストを処理したプロセスが、そのテーブルを再構築する
 ```
 
 ### batch_id について
@@ -1014,6 +1050,7 @@ return [
     'warm' => [
         'enabled'           => false,
         'token'             => env('KURA_WARM_TOKEN', ''),
+        'url'               => env('KURA_WARM_URL'),
         'path'              => 'kura/warm',
         'controller'        => \Kura\Http\Controllers\WarmController::class,
         'status_controller' => \Kura\Http\Controllers\WarmStatusController::class,

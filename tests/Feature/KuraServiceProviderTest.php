@@ -7,11 +7,14 @@ namespace Kura\Tests\Feature;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\PendingCommand;
 use Kura\CacheRepository;
 use Kura\Contracts\PaginatorFactoryInterface;
 use Kura\Contracts\VersionResolverInterface;
 use Kura\Facades\Kura;
+use Kura\Jobs\RebuildCacheJob;
 use Kura\KuraManager;
 use Kura\KuraServiceProvider;
 use Kura\Store\ArrayStore;
@@ -116,6 +119,11 @@ class KuraServiceProviderTest extends TestCase
     #[Test]
     public function rebuild_command_is_registered(): void
     {
+        // Given: warm エンドポイントが使える（kura:rebuild は Web サーバーに作り直しを頼む）
+        Http::fake(['*' => Http::response(['message' => 'All tables warmed.'])]);
+        $this->application()['config']->set('kura.warm.enabled', true);
+        $this->application()['config']->set('kura.warm.token', 'test-secret-token');
+
         // When: running kura:rebuild with no tables
         $result = $this->artisan('kura:rebuild');
         $this->assertInstanceOf(PendingCommand::class, $result, 'artisan() が PendingCommand を返すこと');
@@ -257,6 +265,56 @@ class KuraServiceProviderTest extends TestCase
 
         // Then
         $this->assertSame($this->paginators->made, $paginator, 'バインドした実装が作ったページネーターが返ること');
+    }
+
+    // -------------------------------------------------------------------------
+    // Rebuild strategy: queue
+    // -------------------------------------------------------------------------
+
+    protected function useQueueRebuildStrategy(Application $app): void
+    {
+        $app['config']->set('cache.default', 'array');
+        $app['config']->set('kura.rebuild.strategy', 'queue');
+        $app['config']->set('kura.warm.enabled', true);
+        $app['config']->set('kura.warm.token', 'test-secret-token');
+    }
+
+    #[Test]
+    #[DefineEnvironment('useQueueRebuildStrategy')]
+    public function queue_strategy_queues_one_rebuild_job_however_often_the_cold_table_is_queried(): void
+    {
+        // Given: rebuild.strategy = queue。items は登録済みだがキャッシュは構築していない
+        Queue::fake();
+        $this->application()->make(KuraManager::class)->register('items', new InMemoryLoader([['id' => 1, 'name' => 'A']]));
+
+        // When: ジョブが処理される前に、items を 3 回問い合わせる
+        $first = Kura::table('items')->get();
+        Kura::table('items')->get();
+        Kura::table('items')->get();
+
+        // Then: 再構築のジョブは 1 件だけ積まれ、問い合わせにはデータ元から答える
+        Queue::assertPushed(RebuildCacheJob::class, 1);
+        $this->assertSame([['id' => 1, 'name' => 'A']], $first, 'キャッシュが無い間もデータ元から正しい結果が返ること');
+    }
+
+    protected function useQueueRebuildStrategyWithoutWarmEndpoint(Application $app): void
+    {
+        $app['config']->set('kura.rebuild.strategy', 'queue');
+        $app['config']->set('kura.warm.enabled', false);
+    }
+
+    #[Test]
+    #[DefineEnvironment('useQueueRebuildStrategyWithoutWarmEndpoint')]
+    public function queue_strategy_requires_the_warm_endpoint(): void
+    {
+        // Given: rebuild.strategy = queue だが warm エンドポイントは無効（ジョブが Web サーバーに頼めない）
+
+        // Then: 有効にすべき設定を示して失敗する
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('kura.warm.enabled');
+
+        // When
+        $this->application()->make(KuraManager::class);
     }
 
     #[Test]

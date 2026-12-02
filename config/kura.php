@@ -38,13 +38,21 @@ return [
     'lock_ttl' => 60,
 
     /*
-     * Rebuild strategy.
+     * Rebuild strategy: what happens when a query finds no cache for a table.
+     * The query itself is answered from the Loader either way.
      *
-     * 'sync'     — synchronous rebuild in the current request (no queue needed)
-     * 'queue'    — async rebuild via Laravel queue job (RebuildCacheJob)
+     * APCu belongs to the web server's processes. The cache must be built there: a queue
+     * worker or an artisan command has its own APCu, which the web server never reads.
+     *
+     * 'sync'     — rebuild in the current request (no queue needed)
+     * 'queue'    — queue a RebuildCacheJob, which asks the web server to rebuild through the
+     *              warm endpoint (warm.enabled and warm.token below are required). One job per
+     *              table while it waits; uniqueness needs a cache store that supports locks.
      * 'callback' — custom callable; must set 'callback' below
      *
      * callback signature: callable(\Kura\CacheRepository $repository): void
+     * A queued job started from the callback runs in a worker too: have it ask the web server
+     * (app(\Kura\Http\Warm\WarmClientInterface::class)->warm([$table], null)).
      *
      * Example:
      *   'strategy' => 'callback',
@@ -82,10 +90,14 @@ return [
     ],
 
     /*
-     * Cache warm endpoint.
+     * Cache warm endpoint: rebuilds the cache in the web server's processes.
+     * kura:rebuild and the 'queue' rebuild strategy go through it.
      *
      * enabled:           register the POST /kura/warm route
      * token:             Bearer token for authentication (required)
+     * url:               base URL kura:rebuild and queued jobs call (default: app.url). Each web
+     *                    server has its own APCu: with several servers, use the server's own
+     *                    address (e.g. http://127.0.0.1) and run kura:rebuild on every server
      * path:              URL path (default: kura/warm)
      * controller:        invokable controller for POST /kura/warm
      *                    publish with: php artisan vendor:publish --tag=kura-controllers
@@ -94,6 +106,7 @@ return [
     'warm' => [
         'enabled' => false,
         'token' => env('KURA_WARM_TOKEN', ''),
+        'url' => env('KURA_WARM_URL'),
         'path' => 'kura/warm',
         'controller' => WarmController::class,
         'status_controller' => WarmStatusController::class,

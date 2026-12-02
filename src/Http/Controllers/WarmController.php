@@ -20,12 +20,16 @@ class WarmController
      * POST /kura/warm
      * POST /kura/warm?tables=products,categories
      * POST /kura/warm?version=v2.0.0
+     * POST /kura/warm?strategy=sync
      *
-     * When rebuild.strategy = 'queue': dispatches one RebuildCacheJob per table
-     * as a Bus batch and returns immediately (202) with batch_id for status tracking.
+     * The strategy query parameter (sync or queue) overrides kura.rebuild.strategy.
      *
-     * When rebuild.strategy = 'sync' or 'callback': rebuilds sequentially
-     * in the same request and returns final status (200).
+     * sync (also for rebuild.strategy = 'callback'): rebuilds sequentially in this request,
+     * so the cache is built in this web process, and returns the final status (200).
+     *
+     * queue: dispatches one RebuildCacheJob per table as a Bus batch and returns immediately
+     * (202) with batch_id for status tracking. Each job calls this endpoint again with
+     * strategy=sync, so the tables are rebuilt in the web server's processes, in parallel.
      */
     public function __invoke(Request $request, KuraManager $manager, KuraConfig $config): JsonResponse
     {
@@ -35,6 +39,12 @@ class WarmController
         if (is_array($version) || is_array($tablesParam)) {
             return new JsonResponse(['message' => 'The version and tables query parameters must be strings.'], 422);
         }
+
+        $requestedStrategy = $request->query('strategy');
+        if ($requestedStrategy !== null && ! in_array($requestedStrategy, ['sync', 'queue'], true)) {
+            return new JsonResponse(['message' => 'The strategy query parameter must be sync or queue.'], 422);
+        }
+        $strategy = $requestedStrategy ?? $config->string('kura.rebuild.strategy', 'sync');
 
         $version = ($version !== null && $version !== '') ? $version : null;
 
@@ -50,7 +60,7 @@ class WarmController
             return new JsonResponse(['message' => 'No tables registered.', 'tables' => []], 200);
         }
 
-        return match ($config->string('kura.rebuild.strategy', 'sync')) {
+        return match ($strategy) {
             'queue' => $this->dispatchBatch($manager, $config, $tables, $version),
             default => $this->rebuildSync($manager, $tables),
         };

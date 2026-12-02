@@ -193,6 +193,36 @@ class WarmControllerTest extends TestCase
     }
 
     // =========================================================================
+    // Published controllers (vendor:publish --tag=kura-controllers)
+    // =========================================================================
+
+    protected function usePublishedControllers(Application $app): void
+    {
+        // vendor:publish --tag=kura-controllers copies these stubs into app/Http/Controllers/Kura.
+        // The route checks the controller class when it is registered, so load them before boot.
+        require_once __DIR__.'/../../../stubs/WarmController.php';
+        require_once __DIR__.'/../../../stubs/WarmStatusController.php';
+        $app['config']->set('kura.warm.controller', 'App\\Http\\Controllers\\Kura\\WarmController');
+        $app['config']->set('kura.warm.status_controller', 'App\\Http\\Controllers\\Kura\\WarmStatusController');
+    }
+
+    #[Test]
+    #[DefineEnvironment('usePublishedControllers')]
+    public function the_published_warm_controller_serves_the_warm_endpoint(): void
+    {
+        // Given: アプリに公開したコントローラー（stubs/）を、設定で指定している
+
+        // When
+        $response = $this->postJson('/kura/warm', [], [
+            'Authorization' => 'Bearer test-secret-token',
+        ]);
+
+        // Then: 公開したコントローラーを通って、パッケージの処理でキャッシュが作られる
+        $response->assertStatus(200);
+        $response->assertJsonPath('tables.products.status', 'ok');
+    }
+
+    // =========================================================================
     // Queue strategy — Bus::batch() dispatch
     // =========================================================================
 
@@ -231,6 +261,38 @@ class WarmControllerTest extends TestCase
 
             return $tables === ['categories', 'products'];
         });
+    }
+
+    #[Test]
+    public function strategy_sync_in_the_request_rebuilds_in_the_web_server_even_when_the_queue_strategy_is_configured(): void
+    {
+        // Given: 設定は strategy = queue（キューのジョブや kura:rebuild は、Web サーバーに ?strategy=sync で頼む）
+        Bus::fake();
+        $this->application()['config']->set('kura.rebuild.strategy', 'queue');
+
+        // When
+        $response = $this->postJson('/kura/warm?tables=products&strategy=sync', [], [
+            'Authorization' => 'Bearer test-secret-token',
+        ]);
+
+        // Then: キューに積まず、このリクエストを処理したプロセスでキャッシュを作る
+        $response->assertStatus(200);
+        $response->assertJsonPath('tables.products.status', 'ok');
+        Bus::assertNothingBatched();
+        $this->assertSame([1, 2], $this->store->getPks('products', 'v1'), 'products のキャッシュがこのプロセスで作られていること');
+    }
+
+    #[Test]
+    public function warm_rejects_a_strategy_other_than_sync_or_queue(): void
+    {
+        // When: callback は rebuild.strategy の設定値だが、リクエストでは指定できない
+        $response = $this->postJson('/kura/warm?strategy=callback', [], [
+            'Authorization' => 'Bearer test-secret-token',
+        ]);
+
+        // Then
+        $response->assertStatus(422);
+        $response->assertJson(['message' => 'The strategy query parameter must be sync or queue.']);
     }
 
     #[Test]

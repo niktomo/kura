@@ -130,7 +130,7 @@ When a rebuild is triggered, Kura always loads and stores the entire table. Ther
 
 ### Self-healing is always active
 
-When `pks` is missing at query time, Kura automatically triggers a rebuild. This cannot be disabled. If you need to prevent a rebuild (e.g. during a deployment), use the `kura:rebuild` Artisan command to pre-warm before traffic arrives.
+When `pks` is missing at query time, Kura automatically triggers a rebuild. This cannot be disabled. If you need to prevent a rebuild (e.g. during a deployment), run the `kura:rebuild` Artisan command on each web server to pre-warm before traffic arrives. It asks the web server to rebuild through the warm endpoint, because a CLI process's APCu is not the web server's.
 
 ### Index types: unique, non-unique, composite
 
@@ -164,7 +164,7 @@ Column additions and removals are more disruptive than record changes. APCu reco
 
 1. Stop traffic (or put the table behind a feature flag)
 2. Apply the schema change to the data source
-3. Bump the version and run `php artisan kura:rebuild`
+3. Bump the version and run `php artisan kura:rebuild` on each web server
 4. Resume traffic
 
 There is no rolling upgrade path for schema changes. Rolling upgrades are safe only for data-only version bumps (new rows, updated values, no column changes).

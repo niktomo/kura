@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - Unreleased
+
+APCu memory belongs to the web server's PHP processes. A queue worker or an artisan command is a separate process with its own APCu, so a cache it builds is never seen by the web server. `kura:rebuild` and the `queue` rebuild strategy built the cache there; they now hand the rebuild to the web server through the warm endpoint.
+
+### Fixed
+- `rebuild.strategy = 'queue'` never filled the web server's cache. `RebuildCacheJob` rebuilt the table in the queue worker, so queries on that table kept falling back to the Loader, and every one of them queued another job. The job now asks the web server to rebuild through the warm endpoint, and it is unique per table and version (`ShouldBeUnique`), so only one job waits per table.
+- `kura:rebuild` built the cache in its own CLI process, whose APCu is never read by the web server and is gone when the command exits. It now asks the web server to rebuild through the warm endpoint.
+- The warm endpoint with `strategy = queue` had the same problem: its batched jobs rebuilt in the workers. Each job now calls the endpoint back with `strategy=sync`, so the tables are rebuilt in the web server's processes.
+- Docs: `queue` is no longer called the recommended strategy for production. Also corrected: `kura:rebuild` takes table names as arguments (not `--table=`), a queued rebuild does not fan out to every server, the warm strategy is a query parameter (not a JSON body), and the keys of the status endpoint's response.
+
+### Changed (BREAKING)
+- `kura:rebuild` and `rebuild.strategy = 'queue'` need the warm endpoint: `kura.warm.enabled = true` and a `kura.warm.token`. With `queue`, a missing setting throws `InvalidArgumentException` when `KuraManager` is resolved; `kura:rebuild` reports it and exits with 1. With several web servers, run `kura:rebuild` on each server with `KURA_WARM_URL` pointing at the server itself.
+- `RebuildCacheJob::handle()` takes a `WarmClientInterface` instead of `KuraManager`. The job implements `ShouldBeUnique`; deduplication needs a cache store that supports locks.
+- `kura:rebuild` no longer checks which tables are registered; the warm endpoint does, and the command prints its message.
+- **If you published the controllers** (`vendor:publish --tag=kura-controllers`) from an earlier version, re-publish them with `--force` and re-apply your changes. The old copies contain the old logic and ignore `strategy=sync`: with `rebuild.strategy = 'queue'`, a queued job's request would queue new jobs again. The new stubs are thin subclasses of Kura's controllers, so later fixes reach them.
+
+### Added
+- `Kura\Http\Warm\WarmClientInterface` — how `kura:rebuild` and `RebuildCacheJob` reach the web server. The default `HttpWarmClient` posts to the warm endpoint with `strategy=sync` and the Bearer token, and fails with the status and body when the endpoint does not answer with success. Bind another implementation to reach the web server another way (e.g. FastCGI to php-fpm).
+- `kura.warm.url` (`KURA_WARM_URL`) — the base URL `kura:rebuild` and queued jobs call; defaults to `app.url`.
+- The warm endpoint takes a `strategy` query parameter (`sync` or `queue`) that overrides `rebuild.strategy`; other values get 422.
+
 ## [0.11.0] - 2026-12-02
 
 ### Changed (BREAKING)

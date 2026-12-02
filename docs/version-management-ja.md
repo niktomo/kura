@@ -167,7 +167,8 @@ $version = $resolver->resolve();
 ### Artisan コマンド
 
 ```bash
-# 特定バージョンで rebuild（activated_at を無視）
+# 特定バージョンで rebuild（activated_at を無視）。
+# 各 Web サーバーで実行する。warm エンドポイントを通して Web サーバーに rebuild を頼む。
 php artisan kura:rebuild --reference-version=v2.0.0
 ```
 
@@ -243,8 +244,8 @@ class KuraVersionMiddleware
    └─ 旧 v1.0.0 キーは TTL で自然消滅（手動クリーンアップ不要）
 
 5. （オプション）事前ウォームアップ
-   └─ php artisan kura:rebuild --reference-version=v2.0.0
-   └─ または POST /kura/warm?version=v2.0.0
+   └─ php artisan kura:rebuild --reference-version=v2.0.0（各 Web サーバーで）
+   └─ または各 Web サーバーに POST /kura/warm?version=v2.0.0
 ```
 
 ### ベストプラクティス

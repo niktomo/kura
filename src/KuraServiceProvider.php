@@ -7,6 +7,7 @@ namespace Kura;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\ConnectionResolverInterface;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Kura\Console\RebuildCommand;
@@ -18,6 +19,8 @@ use Kura\Http\Batch\LaravelBatchFinder;
 use Kura\Http\Controllers\WarmController;
 use Kura\Http\Controllers\WarmStatusController;
 use Kura\Http\Middleware\KuraAuthMiddleware;
+use Kura\Http\Warm\HttpWarmClient;
+use Kura\Http\Warm\WarmClientInterface;
 use Kura\Jobs\RebuildCacheJob;
 use Kura\Loader\CsvLoader;
 use Kura\Loader\CsvVersionResolver;
@@ -38,6 +41,10 @@ class KuraServiceProvider extends ServiceProvider
 
         $this->app->bind(BatchFinderInterface::class, LaravelBatchFinder::class);
         $this->app->singletonIf(PaginatorFactoryInterface::class, LaravelPaginatorFactory::class);
+        $this->app->bindIf(WarmClientInterface::class, static fn (Application $app): WarmClientInterface => HttpWarmClient::fromConfig(
+            $app->make(HttpFactory::class),
+            $app->make(KuraConfig::class),
+        ));
 
         $this->app->singleton(StoreInterface::class, static fn (Application $app): StoreInterface => new ApcuStore(
             $app->make(KuraConfig::class)->string('kura.prefix', 'kura'),
@@ -210,7 +217,8 @@ class KuraServiceProvider extends ServiceProvider
      * Build the rebuild dispatcher Closure based on config strategy.
      *
      * sync:     null (CacheProcessor falls back to synchronous rebuild)
-     * queue:    dispatches RebuildCacheJob
+     * queue:    dispatches RebuildCacheJob, which asks the web server to rebuild through the warm
+     *           endpoint; fails here if that endpoint cannot be called
      * callback: user registers their own via config (not built here)
      *
      * @return (\Closure(CacheRepository): void)|null
@@ -229,13 +237,18 @@ class KuraServiceProvider extends ServiceProvider
             return null;
         }
 
+        // The job hands the rebuild to the web server; fail now rather than in the worker.
+        $this->app->make(WarmClientInterface::class);
+
         $connection = $config->nullableString('kura.rebuild.queue.connection');
         $queue = $config->nullableString('kura.rebuild.queue.queue');
         $retry = $config->integer('kura.rebuild.queue.retry', 3);
+        $lockTtl = $config->integer('kura.lock_ttl', 60);
 
-        return function (CacheRepository $repository) use ($connection, $queue, $retry): void {
+        return function (CacheRepository $repository) use ($connection, $queue, $retry, $lockTtl): void {
             $job = new RebuildCacheJob($repository->table());
             $job->tries = $retry;
+            $job->uniqueFor = $lockTtl;
 
             if ($connection !== null) {
                 $job->onConnection($connection);

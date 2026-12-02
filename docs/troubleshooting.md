@@ -32,7 +32,7 @@ extension=apcu.so
 
 **2. APCu disabled in CLI (`apc.enable_cli=0`)**
 
-APCu is disabled in CLI by default. This affects artisan commands (`kura:rebuild`, tests).
+APCu is disabled in CLI by default. This affects code that uses APCu from the CLI, such as tests. `kura:rebuild` does not need it: it asks the web server to rebuild.
 
 ```ini
 ; php.ini or a dedicated ini file (e.g. /etc/php/8.x/cli/conf.d/20-apcu.ini)
@@ -76,23 +76,21 @@ php -r "print_r(apcu_sma_info());"
 
 ## Cache is not updated after data changes
 
-Kura does not auto-detect data changes. You must trigger a rebuild manually:
+Kura does not auto-detect data changes. Trigger a rebuild on each web server:
 
 ```bash
 # Rebuild all tables
 php artisan kura:rebuild
 
 # Rebuild a specific table
-php artisan kura:rebuild --table=products
+php artisan kura:rebuild products
 ```
 
-Or via HTTP (if warm endpoint is configured):
+The command asks the web server to rebuild through the warm endpoint, so the endpoint must be enabled (see [Cache Warming](../README.md#cache-warming)). You can also call the endpoint directly:
 
 ```bash
-curl -X POST https://your-app.com/kura/warm \
-  -H "Authorization: Bearer YOUR_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"strategy":"queue"}'
+curl -X POST http://127.0.0.1/kura/warm \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 ---
@@ -103,7 +101,7 @@ APCu is stored in shared memory and **does not persist across restarts**. This i
 
 Kura's Self-Healing handles this automatically: the first query after restart detects the missing `ids` key and rebuilds from the Loader. No manual intervention is needed.
 
-To pre-warm on startup, call `kura:rebuild` from your deploy script or a supervisor hook.
+To pre-warm after a restart or a deploy, run `kura:rebuild` on the server from your deploy script; it asks the web server to rebuild through the warm endpoint.
 
 ---
 
@@ -166,14 +164,16 @@ APCu is per-process and per-server. Each server has its own APCu pool. There is 
 
 **Recommended approach:**
 
-- Trigger `kura:rebuild` (or POST `/kura/warm`) on **all servers** after data changes
-- Use the `strategy=queue` option with a shared queue to fan out to all servers simultaneously
+- Run `kura:rebuild` on **every server** after data changes, with `KURA_WARM_URL` set to the server's own address (e.g. `http://127.0.0.1`). A request through the load balancer warms only the server it reaches.
+- A queued rebuild (`strategy=queue`) does not fan out: one worker processes the job and calls one URL, which warms one server.
 
 ---
 
 ## Docker / php-fpm: APCu is empty despite `apc.enable_cli=1`
 
 CLI and php-fpm are **separate processes**. `apc.enable_cli=1` only affects CLI (artisan, tests). The web worker uses a different ini.
+
+Their APCu memory is separate too: a cache an artisan command or a queue worker builds lives in that process's own APCu and is never seen by php-fpm. That is why `kura:rebuild` and queued rebuilds ask the web server to rebuild through the warm endpoint.
 
 Ensure your FPM config also loads APCu:
 

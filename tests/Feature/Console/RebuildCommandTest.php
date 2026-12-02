@@ -4,29 +4,23 @@ declare(strict_types=1);
 
 namespace Kura\Tests\Feature\Console;
 
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\PendingCommand;
-use Kura\KuraManager;
 use Kura\KuraServiceProvider;
-use Kura\Loader\LoaderInterface;
-use Kura\Store\ArrayStore;
-use Kura\Store\StoreInterface;
-use Kura\Tests\Support\InMemoryLoader;
 use Kura\Tests\Support\ResolvesApplication;
 use Orchestra\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
- * Feature: kura:rebuild artisan command
+ * Feature: kura:rebuild asks the web server to rebuild the cache
  *
- * Given registered tables in the KuraManager,
- * When running the kura:rebuild command,
- * Then cache should be populated for the specified tables.
+ * APCu belongs to the web server's processes, so the command does not build the cache
+ * in its own CLI process: it sends the rebuild to the warm endpoint.
  */
 class RebuildCommandTest extends TestCase
 {
     use ResolvesApplication;
-
-    private ArrayStore $store;
 
     #[\Override]
     protected function getPackageProviders($app): array
@@ -37,13 +31,9 @@ class RebuildCommandTest extends TestCase
     #[\Override]
     protected function defineEnvironment($app): void
     {
-        $this->store = new ArrayStore;
-        $app->singleton(StoreInterface::class, fn () => $this->store);
-    }
-
-    private function manager(): KuraManager
-    {
-        return $this->application()->make(KuraManager::class);
+        $app['config']->set('app.url', 'http://app.test');
+        $app['config']->set('kura.warm.enabled', true);
+        $app['config']->set('kura.warm.token', 'test-secret-token');
     }
 
     /**
@@ -57,168 +47,49 @@ class RebuildCommandTest extends TestCase
         return $result;
     }
 
-    // -------------------------------------------------------------------------
-    // Rebuild all tables
-    // -------------------------------------------------------------------------
+    #[Test]
+    public function rebuild_sends_the_tables_and_the_version_to_the_warm_endpoint(): void
+    {
+        // Given: Web サーバーの warm エンドポイントが成功を返す
+        Http::fake(['*' => Http::response(['message' => 'All tables warmed.'])]);
+
+        // When: users を v2.0.0 で作り直す
+        $this->runArtisan('kura:rebuild', ['table' => ['users'], '--reference-version' => 'v2.0.0'])
+            ->expectsOutputToContain('All tables warmed.')
+            ->assertExitCode(0)
+            ->run();
+
+        // Then: Web サーバーに、その場で作り直す（strategy=sync）依頼が 1 件だけ送られている
+        Http::assertSentCount(1);
+        Http::assertSent(static fn (Request $request): bool => $request->method() === 'POST'
+            && $request->url() === 'http://app.test/kura/warm?tables=users&version=v2.0.0&strategy=sync'
+            && $request->hasHeader('Authorization', 'Bearer test-secret-token'));
+    }
 
     #[Test]
-    public function rebuild_all_registered_tables(): void
+    public function rebuild_fails_with_the_reason_when_the_web_server_reports_an_error(): void
     {
-        // Given: two tables registered
-        $manager = $this->manager();
-        $manager->register('users', new InMemoryLoader([
-            ['id' => 1, 'name' => 'Alice'],
-        ]));
-        $manager->register('products', new InMemoryLoader([
-            ['id' => 1, 'title' => 'Widget'],
-        ]));
+        // Given: warm エンドポイントが 500 を返す
+        Http::fake(['*' => Http::response(['message' => 'Some tables failed.'], 500)]);
 
-        // When: running kura:rebuild with no arguments
+        // When / Then: 理由を表示して失敗の終了コードで終わる
         $this->runArtisan('kura:rebuild')
-            ->expectsOutputToContain('Rebuilding: users')
-            ->expectsOutputToContain('Rebuilding: products')
-            ->expectsOutputToContain('All rebuilds completed.')
-            ->assertExitCode(0);
-
-        // Then: both tables should be cached
-        $this->assertIsArray(
-            $this->store->getPks('users', 'v1'),
-            'users cache should be populated after rebuild',
-        );
-        $this->assertIsArray(
-            $this->store->getPks('products', 'v1'),
-            'products cache should be populated after rebuild',
-        );
-    }
-
-    // -------------------------------------------------------------------------
-    // Rebuild specific tables
-    // -------------------------------------------------------------------------
-
-    #[Test]
-    public function rebuild_specific_table_only(): void
-    {
-        // Given: two tables registered
-        $manager = $this->manager();
-        $manager->register('users', new InMemoryLoader([
-            ['id' => 1, 'name' => 'Alice'],
-        ]));
-        $manager->register('products', new InMemoryLoader([
-            ['id' => 1, 'title' => 'Widget'],
-        ]));
-
-        // When: rebuilding only 'users'
-        $this->runArtisan('kura:rebuild', ['table' => ['users']])
-            ->expectsOutputToContain('Rebuilding: users')
-            ->assertExitCode(0);
-
-        // Then: only users should be cached
-        $this->assertIsArray(
-            $this->store->getPks('users', 'v1'),
-            'users cache should be populated',
-        );
-        $this->assertFalse(
-            $this->store->getPks('products', 'v1'),
-            'products cache should NOT be populated when not specified',
-        );
-    }
-
-    // -------------------------------------------------------------------------
-    // --reference-version option
-    // -------------------------------------------------------------------------
-
-    #[Test]
-    public function rebuild_with_reference_version_option(): void
-    {
-        // Given: a table registered with default version 'v1'
-        $manager = $this->manager();
-        $manager->register('users', new InMemoryLoader(
-            [['id' => 1, 'name' => 'Alice']],
-            version: 'v1',
-        ));
-
-        // When: rebuilding with --reference-version=v2.0.0
-        $this->runArtisan('kura:rebuild', ['--reference-version' => 'v2.0.0'])
-            ->expectsOutputToContain('Using reference version: v2.0.0')
-            ->expectsOutputToContain('version: v2.0.0')
-            ->assertExitCode(0);
-
-        // Then: cache should be stored under v2.0.0, not v1
-        $this->assertIsArray(
-            $this->store->getPks('users', 'v2.0.0'),
-            'rebuild should use the overridden version for cache keys',
-        );
-        $this->assertFalse(
-            $this->store->getPks('users', 'v1'),
-            'rebuild should NOT store under the original Loader version',
-        );
-    }
-
-    // -------------------------------------------------------------------------
-    // No tables registered
-    // -------------------------------------------------------------------------
-
-    #[Test]
-    public function rebuild_with_no_tables_shows_warning(): void
-    {
-        // Given: no tables registered
-        // When: running kura:rebuild
-        $this->runArtisan('kura:rebuild')
-            ->expectsOutputToContain('No tables registered.')
-            ->assertExitCode(0);
-    }
-
-    // -------------------------------------------------------------------------
-    // Rebuild failure
-    // -------------------------------------------------------------------------
-
-    #[Test]
-    public function rebuild_failure_returns_failure_exit_code(): void
-    {
-        // Given: a loader that throws an exception
-        $manager = $this->manager();
-
-        $failingLoader = new class implements LoaderInterface
-        {
-            #[\Override]
-            public function load(): \Generator
-            {
-                throw new \RuntimeException('DB connection failed');
-                yield; // @phpstan-ignore deadCode.unreachable
-            }
-
-            /** @return array<string, string> */
-            #[\Override]
-            public function columns(): array
-            {
-                return [];
-            }
-
-            /** @return list<array{columns: list<string>, unique: bool}> */
-            #[\Override]
-            public function indexes(): array
-            {
-                return [];
-            }
-
-            #[\Override]
-            public function primaryKey(): string
-            {
-                return 'id';
-            }
-
-            #[\Override]
-            public function version(): string
-            {
-                return 'v1';
-            }
-        };
-
-        $manager->register('failing_table', $failingLoader);
-
-        // When: rebuilding the failing table
-        $this->runArtisan('kura:rebuild', ['table' => ['failing_table']])
-            ->expectsOutputToContain('Failed: DB connection failed')
+            ->expectsOutputToContain('failed with HTTP 500')
             ->assertExitCode(1);
+    }
+
+    #[Test]
+    public function rebuild_explains_that_the_warm_endpoint_must_be_enabled(): void
+    {
+        // Given: warm エンドポイントが無効
+        Http::fake();
+        $this->application()['config']->set('kura.warm.enabled', false);
+
+        // When / Then: 有効にすべき設定を示して失敗し、何も送らない
+        $this->runArtisan('kura:rebuild')
+            ->expectsOutputToContain('kura.warm.enabled')
+            ->assertExitCode(1)
+            ->run();
+        Http::assertNothingSent();
     }
 }

@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace Kura\Tests\Unit\Jobs;
 
 use Kura\Jobs\RebuildCacheJob;
-use Kura\KuraManager;
-use Kura\Store\ArrayStore;
-use Kura\Tests\Support\InMemoryLoader;
+use Kura\Tests\Support\SpyWarmClient;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -38,61 +37,34 @@ class RebuildCacheJobTest extends TestCase
     }
 
     // -------------------------------------------------------------------------
-    // handle() delegates to KuraManager::rebuild()
+    // handle() asks the web server to rebuild, through the warm endpoint
     // -------------------------------------------------------------------------
 
-    #[Test]
-    public function handle_calls_manager_rebuild(): void
+    /**
+     * @return iterable<string, array{string|null}>
+     */
+    public static function versions(): iterable
     {
-        // Arrange
-        $store = new ArrayStore;
-        $manager = new KuraManager(store: $store);
-        $manager->register('products', new InMemoryLoader([
-            ['id' => 1, 'name' => 'Widget'],
-            ['id' => 2, 'name' => 'Gadget'],
-        ]));
-
-        $job = new RebuildCacheJob('products');
-
-        // Act
-        $job->handle($manager);
-
-        // Assert
-        $ids = $store->getPks('products', 'v1');
-        $this->assertIsArray($ids, 'handle() should trigger rebuild and populate cache');
-        $this->assertSame(
-            [1, 2],
-            $ids,
-            'All records should be cached after job execution',
-        );
+        yield 'version given' => ['v2.0.0'];
+        yield 'current version' => [null];
     }
 
     #[Test]
-    public function handle_rebuilds_correct_table_only(): void
+    #[DataProvider('versions')]
+    public function handle_asks_the_web_server_to_warm_only_its_table_with_its_version(?string $version): void
     {
         // Arrange
-        $store = new ArrayStore;
-        $manager = new KuraManager(store: $store);
-        $manager->register('products', new InMemoryLoader([
-            ['id' => 1, 'name' => 'Widget'],
-        ]));
-        $manager->register('users', new InMemoryLoader([
-            ['id' => 1, 'name' => 'Alice'],
-        ]));
-
-        $job = new RebuildCacheJob('products');
+        $client = new SpyWarmClient;
+        $job = new RebuildCacheJob('products', $version);
 
         // Act
-        $job->handle($manager);
+        $job->handle($client);
 
         // Assert
-        $this->assertIsArray(
-            $store->getPks('products', 'v1'),
-            'products should be rebuilt',
-        );
-        $this->assertFalse(
-            $store->getPks('users', 'v1'),
-            'users should NOT be rebuilt by a products job',
+        $this->assertSame(
+            [['tables' => ['products'], 'version' => $version]],
+            $client->requests,
+            'One warm request for the job\'s table and version must be sent; the worker must not build the cache itself',
         );
     }
 
@@ -108,57 +80,6 @@ class RebuildCacheJobTest extends TestCase
 
         // Assert
         $this->assertNull($job->version, 'version should default to null');
-    }
-
-    #[Test]
-    public function handle_applies_version_override_when_set(): void
-    {
-        // Arrange
-        $store = new ArrayStore;
-        $manager = new KuraManager(store: $store);
-        $manager->register('products', new InMemoryLoader([
-            ['id' => 1, 'name' => 'Widget'],
-        ]));
-
-        $job = new RebuildCacheJob('products', 'v2.0.0');
-
-        // Act
-        $job->handle($manager);
-
-        // Assert
-        $ids = $store->getPks('products', 'v2.0.0');
-        $this->assertIsArray(
-            $ids,
-            'handle() should rebuild under the overridden version key',
-        );
-        $this->assertSame(
-            [1],
-            $ids,
-            'Records should be cached under v2.0.0 when version override is set',
-        );
-    }
-
-    #[Test]
-    public function handle_does_not_set_version_when_null(): void
-    {
-        // Arrange
-        $store = new ArrayStore;
-        $manager = new KuraManager(store: $store);
-        $manager->register('products', new InMemoryLoader([
-            ['id' => 1, 'name' => 'Widget'],
-        ]));
-
-        $job = new RebuildCacheJob('products');  // version = null
-
-        // Act
-        $job->handle($manager);
-
-        // Assert: rebuilt under the loader's default version ('v1')
-        $ids = $store->getPks('products', 'v1');
-        $this->assertIsArray(
-            $ids,
-            'Without version override, records should be cached under loader\'s version',
-        );
     }
 
     // -------------------------------------------------------------------------

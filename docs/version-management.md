@@ -167,7 +167,8 @@ When a new version's `activated_at` arrives, `resolve()` automatically returns i
 ### Artisan command
 
 ```bash
-# Rebuild with a specific version (ignores activated_at)
+# Rebuild with a specific version (ignores activated_at).
+# Run it on each web server: it asks the web server to rebuild through the warm endpoint.
 php artisan kura:rebuild --reference-version=v2.0.0
 ```
 
@@ -243,8 +244,8 @@ Register it in `bootstrap/app.php`:
    └─ Old v1.0.0 keys expire via TTL (no manual cleanup)
 
 5. (Optional) Pre-warm
-   └─ php artisan kura:rebuild --reference-version=v2.0.0
-   └─ Or POST /kura/warm?version=v2.0.0
+   └─ php artisan kura:rebuild --reference-version=v2.0.0   (on each web server)
+   └─ Or POST /kura/warm?version=v2.0.0 to each web server
 ```
 
 ### Best practices

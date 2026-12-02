@@ -31,7 +31,7 @@ src/
 │   ├── VersionResolverInterface.php   バージョン解決の共通インターフェース
 │   └── VersionsLoaderInterface.php    全バージョン行を読み込むインターフェース
 ├── Console/
-│   ├── RebuildCommand.php             artisan kura:rebuild
+│   ├── RebuildCommand.php             artisan kura:rebuild（WarmClientInterface で Web サーバーに頼む）
 │   └── TokenCommand.php               artisan kura:token（Bearer トークン生成）
 ├── Exceptions/
 │   ├── CacheInconsistencyException.php
@@ -45,8 +45,11 @@ src/
 │   │   ├── BatchFinderInterface.php   バッチ検索の抽象（テスタブル）
 │   │   ├── BatchSummary.php           バッチ進捗の読み取り専用 DTO
 │   │   └── LaravelBatchFinder.php     Bus::findBatch() をラップした本番実装
-│   └── Middleware/
-│       └── KuraAuthMiddleware.php     warm ルートの Bearer トークン認証
+│   ├── Middleware/
+│   │   └── KuraAuthMiddleware.php     warm ルートの Bearer トークン認証
+│   └── Warm/
+│       ├── WarmClientInterface.php    kura:rebuild と RebuildCacheJob が Web サーバーに頼む方法
+│       └── HttpWarmClient.php         既定の実装: warm エンドポイントに strategy=sync で POST
 ├── Index/
 │   ├── IndexDefinition.php            インデックス定義 DTO（unique / non-unique）
 │   ├── IndexBuilder.php               インデックス構築（ソート・composite）
@@ -140,10 +143,11 @@ HTTP Request
 ### 初回 / キャッシュ再構築
 
 ```
-artisan kura:rebuild
-  └─ KuraManager::rebuild($table)
+artisan kura:rebuild / RebuildCacheJob（CLI やワーカー — その APCu は Web サーバーのものではない）
+  └─ WarmClientInterface::warm()  →  POST /kura/warm?strategy=sync
 
-RebuildCacheJob（非同期）
+WarmController（Web サーバー）/ キャッシュのないテーブルへの最初の問い合わせ（strategy=sync）
+  └─ KuraManager::rebuild($table)
   └─ Loader::load()                     ← Generator でレコードをストリーミング
        └─ apcu_store({version}:record:{id})  ← 1件ずつ書き込み
        └─ apcu_store({version}:ids)          ← ループ後に一括
@@ -288,7 +292,9 @@ BinarySearch
 
 ```
 RebuildCacheJob
-  └─ KuraManager::rebuild() に委譲
+  └─ Web サーバーに自分のテーブルの rebuild を頼む: WarmClientInterface::warm([$table], $version)
+     （ワーカーの APCu は Web サーバーのものではないので、自分では rebuild しない）
+     テーブル + バージョンごとに ShouldBeUnique（自動の作り直しでジョブが積み上がらない）
      tries: 3（config でオーバーライド可能）
      テーブル単位で実行
      オプションの $version パラメーターでバージョン指定可能
@@ -299,9 +305,11 @@ RebuildCacheJob
 ```
 WarmController（POST /kura/warm）
   └─ 全登録テーブル（または指定テーブル）のキャッシュを再構築
-     strategy=sync  → 直列 rebuild、200 を返す
-     strategy=queue → Bus::batch() dispatch、batch_id つき 202 を返す
-     カスタマイズ可: vendor:publish --tag=kura-controllers でコピー
+     strategy（クエリパラメーター。なければ rebuild.strategy）:
+     strategy=sync  → この Web プロセスの中で直列 rebuild、200 を返す
+     strategy=queue → Bus::batch() dispatch、batch_id つき 202 を返す。
+                      各ジョブが strategy=sync でこのエンドポイントを呼び直す
+     カスタマイズ可: vendor:publish --tag=kura-controllers で継承クラスをコピー
 
 WarmStatusController（GET /kura/warm/status/{batchId}）
   └─ キューイングされた warm バッチの進捗を返す
