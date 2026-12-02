@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Concerns;
 
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -166,7 +168,7 @@ trait ExecutesQueries
     {
         $record = $this->find($id);
 
-        return $record !== null ? $record : $callback();
+        return $record ?? $callback();
     }
 
     // =========================================================================
@@ -328,7 +330,7 @@ trait ExecutesQueries
         string $pageName = 'page',
         ?int $page = null,
     ): LengthAwarePaginator {
-        $page = $page ?? (int) Paginator::resolveCurrentPage($pageName);
+        $page ??= (int) Paginator::resolveCurrentPage($pageName);
 
         // Count total without limit/offset — clone the current state.
         $total = $this->cloneWithout(['limit', 'offset'])->count();
@@ -361,7 +363,7 @@ trait ExecutesQueries
         string $pageName = 'page',
         ?int $page = null,
     ): Paginator {
-        $page = $page ?? (int) Paginator::resolveCurrentPage($pageName);
+        $page ??= (int) Paginator::resolveCurrentPage($pageName);
 
         $results = $this->offset(($page - 1) * $perPage)->limit($perPage + 1)->get();
 

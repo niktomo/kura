@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Kura\Http\Controllers\WarmController;
 use Kura\Http\Controllers\WarmStatusController;
 
@@ -29,7 +31,9 @@ return [
 
     /*
      * Rebuild lock TTL in seconds.
-     * Set to 1.5–2x the expected Loader execution time.
+     * Set to 1.5–2x the expected Loader execution time. If a rebuild outlives
+     * it, another process may start a second rebuild in parallel; the first
+     * process then leaves the second one's lock in place when it finishes.
      */
     'lock_ttl' => 60,
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura;
 
 use Kura\Exceptions\CacheInconsistencyException;
@@ -29,7 +31,7 @@ use Kura\Support\WhereCompiler;
 class CacheProcessor
 {
     /** @var (\Closure(CacheRepository): void)|null */
-    private ?\Closure $rebuildDispatcher;
+    private readonly ?\Closure $rebuildDispatcher;
 
     /** @var array<string, true>|null lazily derived from Loader::indexes() */
     private ?array $indexedColumnsCache = null;
@@ -110,7 +112,6 @@ class CacheProcessor
         }
 
         // Record 欠損チェック用に hashmap を作成（array_flip で O(1) lookup）
-        /** @var array<int|string, true> $pksMap */
         $pksMap = array_fill_keys($pks, true);
 
         // Single-column indexed orderBy → walk pre-sorted index directly (skip PHP sort)
@@ -292,7 +293,6 @@ class CacheProcessor
         $desc = $order['direction'] === 'desc';
 
         // Build candidate map for O(1) membership check (only when PKs were narrowed)
-        /** @var array<int|string, true>|null $candidateMap */
         $candidateMap = count($candidatePks) < count($pks)
             ? array_fill_keys($candidatePks, true)
             : null;

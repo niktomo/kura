@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Support;
 
 /**
@@ -159,8 +161,7 @@ final class WhereEvaluator
             $parts[] = (string) $value;
         }
 
-        $key = implode('|', $parts);
-        $in = isset($where['tupleSet'][$key]);
+        $in = isset($where['tupleSet'][CompositeKey::of($parts)]);
 
         return $where['not'] ? ! $in : $in;
     }

@@ -7,7 +7,7 @@
 
 [![Tests](https://github.com/niktomo/kura/actions/workflows/tests.yml/badge.svg)](https://github.com/niktomo/kura/actions/workflows/tests.yml)
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/niktomo/kura.svg)](https://packagist.org/packages/niktomo/kura)
-[![PHP Version](https://img.shields.io/badge/php-%5E8.2-blue)](https://www.php.net/)
+[![PHP Version](https://img.shields.io/badge/php-%5E8.3-blue)](https://www.php.net/)
 [![License](https://img.shields.io/github/license/niktomo/kura)](LICENSE)
 
 **Kura** (蔵 — *storehouse*) is a Laravel package that caches reference data in APCu and queries it with a **Laravel QueryBuilder-compatible API**.
@@ -28,9 +28,9 @@ Kura provides a QueryBuilder-compatible API backed by APCu (in-process memory), 
 
 ## Requirements
 
-- PHP 8.2 / 8.3 / 8.4 (8.5+ expected to work)
-- Laravel ^11.0 / ^12.0 / ^13.0
-- APCu extension (`pecl install apcu`)
+- PHP ^8.3 (tested on 8.3, 8.4, 8.5 and 8.6)
+- Laravel ^13.0 (on PHP 8.2 or Laravel 11 / 12, use the 0.9 line: `composer require niktomo/kura:^0.9`)
+- APCu extension (`pecl install apcu`). On PHP 8.6, APCu 5.1.28 — the latest release — does not build; until a release supports 8.6, build APCu from its [master branch](https://github.com/krakjoe/apcu).
 
 > **Laravel Octane is not yet supported.** Persistent processes require per-request state reset (version resolver, override) that is not yet implemented. Octane support is planned for v1.0.
 
@@ -392,6 +392,8 @@ See [Design Constraints](docs/design-constraints.md) for extension patterns, mem
 
 All options are in [`config/kura.php`](config/kura.php). Below is the complete reference.
 
+Values are type-checked when Kura reads them: a value of the wrong type throws `InvalidArgumentException` naming the key. Integers may also be given as digit-only strings (as `env()` returns them), and booleans as `0` / `1` / `'true'` / `'false'`.
+
 ```php
 return [
     // APCu key prefix
@@ -408,6 +410,8 @@ return [
     ],
 
     // Rebuild lock TTL (seconds). Set to 1.5–2× the expected Loader execution time.
+    // If a rebuild outlives it, another process may start a second rebuild in parallel.
+    // The first process then leaves the second one's lock in place when it finishes.
     'lock_ttl' => 60,
 
     // Rebuild strategy
@@ -523,7 +527,7 @@ At 100K records, indexed queries respond in under 18 ms; a non-indexed full scan
 `orderBy` on an indexed column uses a pre-sorted index walk — no PHP sort needed.
 `orderBy` on a **non-indexed** column falls back to a PHP-side sort that collects all matching records into memory first (O(N)). For large tables, declare an index on any column you frequently sort by.
 
-> Run `php benchmarks/benchmark.php` in the Docker environment to reproduce.
+> To reproduce, run `docker compose run --rm php php benchmarks/benchmark.php` (PHP 8.4 with APCu, settings from `.docker/php.ini`). The JIT + igbinary figures below come from the `php-jit` service. Add `--size=1000,10000` or `--iterations=200` to shorten the run.
 
 ### With JIT + igbinary (100K records, p95)
 

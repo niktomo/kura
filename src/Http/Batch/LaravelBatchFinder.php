@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Http\Batch;
 
 use Illuminate\Support\Facades\Bus;
 
 final class LaravelBatchFinder implements BatchFinderInterface
 {
+    #[\Override]
     public function find(string $batchId): ?BatchSummary
     {
         $batch = Bus::findBatch($batchId);

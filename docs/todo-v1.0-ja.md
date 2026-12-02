@@ -120,9 +120,9 @@ final class FrozenClock implements \Psr\Clock\ClockInterface
 | `src/KuraManager.php` | `resetForRequest()` 追加 |
 | `src/KuraServiceProvider.php` | Octane リスナー登録 + auto-discover resolver 統合 |
 | `tests/Support/FrozenClock.php` | **新規**: テスト用固定時刻 |
-| `tests/Version/CachedVersionResolverTest.php` | `resetRequestCache` テスト追加 |
-| `tests/Version/DatabaseVersionResolverTest.php` | `FrozenClock` 注入に変更 |
-| `tests/Loader/CsvVersionResolverTest.php` | 後方互換維持（`resolveVersion($now)` 継続） |
+| `tests/Unit/Version/CachedVersionResolverTest.php` | `resetRequestCache` テスト追加 |
+| `tests/Feature/Version/DatabaseVersionResolverTest.php` | `FrozenClock` 注入に変更 |
+| `tests/Feature/Loader/CsvVersionResolverTest.php` | 後方互換維持（`resolveVersion($now)` 継続） |
 
 **変更不要:**
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * Kura バージョン検証 Middleware サンプル
  *

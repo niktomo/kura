@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura;
 
 use Kura\Loader\LoaderInterface;
@@ -119,13 +121,11 @@ class KuraManager
      */
     public function processor(string $table): CacheProcessor
     {
-        if (! isset($this->processors[$table])) {
-            $this->processors[$table] = new CacheProcessor(
-                repository: $this->repository($table),
-                store: $this->store,
-                rebuildDispatcher: $this->rebuildDispatcher,
-            );
-        }
+        $this->processors[$table] ??= new CacheProcessor(
+            repository: $this->repository($table),
+            store: $this->store,
+            rebuildDispatcher: $this->rebuildDispatcher,
+        );
 
         return $this->processors[$table];
     }
@@ -137,7 +137,6 @@ class KuraManager
     {
         $tableConfig = $this->tableConfigs[$table] ?? [];
 
-        /** @var array{pks?: int, record?: int, index?: int, pks_jitter?: int} $ttl */
         $ttl = array_merge($this->defaultTtl, $tableConfig['ttl'] ?? []);
 
         $this->repository($table)->rebuild(

@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura;
 
 use Kura\Index\IndexBuilder;
 use Kura\Loader\LoaderInterface;
 use Kura\Store\StoreInterface;
+use Kura\Support\CompositeKey;
 
 /**
  * Thin data layer over StoreInterface for a single table.
@@ -105,7 +108,6 @@ class CacheRepository
             $this->store->flush($this->table, $version);
 
             // Phase 1: load records + build pks + collect index data
-            /** @var list<int|string> $idsList */
             $idsList = [];
             /** @var array<string, array<string|int, list<int|string>>> $indexData col → [value → [ids]] */
             $indexData = [];
@@ -144,7 +146,7 @@ class CacheRepository
                     if ($skip) {
                         continue;
                     }
-                    $combinedKey = implode('|', $parts);
+                    $combinedKey = CompositeKey::of($parts);
                     $compositeData[$name][$combinedKey] ??= [];
                     $compositeData[$name][$combinedKey][] = $id;
                 }
@@ -157,7 +159,6 @@ class CacheRepository
 
             foreach ($indexData as $column => $valueMap) {
                 ksort($valueMap, SORT_NATURAL);
-                /** @var list<array{mixed, list<int|string>}> $entries */
                 $entries = [];
                 foreach ($valueMap as $value => $ids) {
                     $entries[] = [$indexBuilder->restoreType($value), $ids];

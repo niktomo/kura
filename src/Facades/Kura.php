@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Facades;
 
 use Illuminate\Support\Facades\Facade;
@@ -17,6 +19,7 @@ use Kura\KuraManager;
  */
 class Kura extends Facade
 {
+    #[\Override]
     protected static function getFacadeAccessor(): string
     {
         return KuraManager::class;

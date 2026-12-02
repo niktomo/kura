@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Store;
 
 interface StoreInterface
@@ -46,8 +48,16 @@ interface StoreInterface
 
     // lock (version-independent)
 
+    /**
+     * Acquires the table's rebuild lock for $ttl seconds.
+     * Returns false while another holder has it.
+     */
     public function acquireLock(string $table, int $ttl): bool;
 
+    /**
+     * Releases the lock only if this store acquired it and still holds it.
+     * A lock that expired and was taken by another process is left alone.
+     */
     public function releaseLock(string $table): void;
 
     public function isLocked(string $table): bool;

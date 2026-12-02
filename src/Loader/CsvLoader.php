@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Loader;
 
 use Kura\Contracts\VersionResolverInterface;
@@ -19,14 +21,14 @@ use Kura\Contracts\VersionResolverInterface;
  *
  * Supported column types: int, float, bool, string (default)
  */
-final class CsvLoader implements LoaderInterface
+final readonly class CsvLoader implements LoaderInterface
 {
-    private readonly TableDefinitionReader $definitions;
+    private TableDefinitionReader $definitions;
 
     public function __construct(
-        private readonly string $tableDirectory,
-        private readonly VersionResolverInterface $resolver,
-        private readonly string $versionColumn = 'version',
+        private string $tableDirectory,
+        private VersionResolverInterface $resolver,
+        private string $versionColumn = 'version',
     ) {
         $this->definitions = new TableDefinitionReader($tableDirectory);
     }
@@ -34,6 +36,7 @@ final class CsvLoader implements LoaderInterface
     /**
      * @return \Generator<int, array<string, mixed>>
      */
+    #[\Override]
     public function load(): \Generator
     {
         $activeVersion = $this->resolver->resolve();
@@ -89,6 +92,7 @@ final class CsvLoader implements LoaderInterface
     }
 
     /** @return array<string, string> */
+    #[\Override]
     public function columns(): array
     {
         return $this->definitions->columns();
@@ -97,16 +101,19 @@ final class CsvLoader implements LoaderInterface
     /**
      * @return list<array{columns: list<string>, unique: bool}>
      */
+    #[\Override]
     public function indexes(): array
     {
         return $this->definitions->indexes();
     }
 
+    #[\Override]
     public function primaryKey(): string
     {
         return $this->definitions->primaryKey();
     }
 
+    #[\Override]
     public function version(): string
     {
         return $this->resolver->resolve() ?? '';

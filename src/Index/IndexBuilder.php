@@ -1,6 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Index;
+
+use Kura\Support\CompositeKey;
 
 /**
  * Builds index entries from records.
@@ -8,10 +12,10 @@ namespace Kura\Index;
  * Produces sorted [[value, [ids]], ...] format for storage.
  * Supports optional chunk splitting by unique value count.
  */
-final class IndexBuilder
+final readonly class IndexBuilder
 {
     public function __construct(
-        private readonly string $primaryKey,
+        private string $primaryKey,
     ) {}
 
     /**
@@ -82,18 +86,14 @@ final class IndexBuilder
             // Single column index
             if (count($columns) === 1) {
                 $col = $columns[0];
-                if (! isset($result[$col])) {
-                    $result[$col] = $this->buildColumn($records, $col);
-                }
+                $result[$col] ??= $this->buildColumn($records, $col);
 
                 continue;
             }
 
             // Composite index: auto-create single-column indexes for each column
             foreach ($columns as $col) {
-                if (! isset($result[$col])) {
-                    $result[$col] = $this->buildColumn($records, $col);
-                }
+                $result[$col] ??= $this->buildColumn($records, $col);
             }
 
         }
@@ -124,7 +124,6 @@ final class IndexBuilder
             return [];
         }
 
-        /** @var array<string, array<string, list<int|string>>> $result */
         $result = [];
 
         foreach ($records as $record) {
@@ -144,7 +143,7 @@ final class IndexBuilder
                 if ($skip) {
                     continue;
                 }
-                $combinedKey = implode('|', $parts);
+                $combinedKey = CompositeKey::of($parts);
                 $result[$name][$combinedKey] ??= [];
                 $result[$name][$combinedKey][] = $id;
             }

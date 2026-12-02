@@ -13,63 +13,45 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        php: ['8.3', '8.4', '8.5', '8.6']
         include:
-          # Laravel 11
-          - php: '8.2'
-            laravel: '11.*'
-            testbench: '^9.0'
-            phpunit: '^11.0'
-          # Laravel 12
-          - php: '8.3'
-            laravel: '12.*'
-            testbench: '^10.0'
-            phpunit: '^12.0'
-          - php: '8.4'
-            laravel: '12.*'
-            testbench: '^10.0'
-            phpunit: '^12.0'
-          # Laravel 13
-          - php: '8.3'
-            laravel: '13.*'
-            testbench: '^11.0'
-            phpunit: '^12.0'
-          - php: '8.4'
-            laravel: '13.*'
-            testbench: '^11.0'
-            phpunit: '^12.0'
+          # APCu 5.1.28, the latest release, does not build on PHP 8.6; its master branch does.
+          # Until a release supports 8.6, build APCu from master and do not block on this job.
+          - php: '8.6'
+            apcu: apcu-krakjoe/apcu@master
+            experimental: true
 
-    name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}
+    name: PHP ${{ matrix.php }}${{ matrix.experimental && ' (APCu from master)' || '' }}
+    continue-on-error: ${{ matrix.experimental == true }}
 
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: apcu
+          extensions: ${{ matrix.apcu || 'apcu' }}
           ini-values: apc.enable_cli=1
           coverage: none
+        env:
+          # setup-php 2.40.0 cannot build an extension from git on bash 5.3 (ubuntu 26.04) unless
+          # its sub directory is given: it runs `cd ""`. Fixed upstream in 7542bc9, not yet released.
+          APCU_PATH: .
 
       - name: Install dependencies
-        run: |
-          composer require --dev \
-            "orchestra/testbench:${{ matrix.testbench }}" \
-            "phpunit/phpunit:${{ matrix.phpunit }}" \
-            --no-interaction --no-update
-          composer update --with "laravel/framework:${{ matrix.laravel }}" \
-            --prefer-dist --no-interaction
+        run: composer update --prefer-dist --no-interaction
 
       - name: Run Pint
         run: vendor/bin/pint --test
-        if: matrix.php == '8.4' && matrix.laravel == '12.*'
+        if: matrix.php == '8.4'
 
       - name: Run PHPStan
         run: vendor/bin/phpstan analyse --memory-limit=512M
-        if: matrix.php == '8.4' && matrix.laravel == '12.*'
+        if: matrix.php == '8.4'
 
       - name: Run PHPUnit
         run: vendor/bin/phpunit

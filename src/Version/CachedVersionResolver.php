@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Version;
 
 use Kura\Contracts\VersionResolverInterface;
@@ -32,6 +34,7 @@ final class CachedVersionResolver implements VersionResolverInterface
         private readonly bool $useApcu = true,
     ) {}
 
+    #[\Override]
     public function resolve(): ?string
     {
         // PHP var: pin version for this request
@@ -80,10 +83,9 @@ final class CachedVersionResolver implements VersionResolverInterface
     private function fetchRows(): array
     {
         if ($this->useApcu) {
-            /** @var list<array{version: string, activated_at: string}>|false $rows */
-            $rows = apcu_fetch($this->cacheKey, $success);
+            $rows = self::validRows(apcu_fetch($this->cacheKey));
 
-            if ($success && is_array($rows)) {
+            if ($rows !== null) {
                 return $rows;
             }
         }
@@ -92,6 +94,34 @@ final class CachedVersionResolver implements VersionResolverInterface
 
         if ($this->useApcu && $rows !== []) {
             apcu_store($this->cacheKey, $rows, $this->ttl);
+        }
+
+        return $rows;
+    }
+
+    /**
+     * APCu is shared by every process on the host, so the entry may have been
+     * written in another shape (for example by an older kura during a deploy).
+     * Returns null unless every row has a string version and activated_at.
+     *
+     * @return list<array{version: string, activated_at: string}>|null
+     */
+    private static function validRows(mixed $cached): ?array
+    {
+        if (! is_array($cached) || ! array_is_list($cached)) {
+            return null;
+        }
+
+        $rows = [];
+        foreach ($cached as $row) {
+            $version = is_array($row) ? ($row['version'] ?? null) : null;
+            $activatedAt = is_array($row) ? ($row['activated_at'] ?? null) : null;
+
+            if (! is_string($version) || ! is_string($activatedAt)) {
+                return null;
+            }
+
+            $rows[] = ['version' => $version, 'activated_at' => $activatedAt];
         }
 
         return $rows;

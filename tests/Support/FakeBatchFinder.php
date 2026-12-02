@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Tests\Support;
 
 use Kura\Http\Batch\BatchFinderInterface;
@@ -15,6 +17,7 @@ final class FakeBatchFinder implements BatchFinderInterface
         $this->batches[$summary->id] = $summary;
     }
 
+    #[\Override]
     public function find(string $batchId): ?BatchSummary
     {
         return $this->batches[$batchId] ?? null;

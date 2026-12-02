@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura;
 
 use Kura\Concerns\BuildsOrderAndPagination;
 use Kura\Concerns\BuildsWhereConditions;
 use Kura\Concerns\ExecutesQueries;
 use Kura\Contracts\ReferenceQueryBuilderInterface;
+use Kura\Support\CompositeKey;
 
 /**
  * Fluent query builder over APCu-cached reference data.
@@ -74,6 +77,7 @@ class ReferenceQueryBuilder implements ReferenceQueryBuilderInterface
     // Cloning / utility
     // =========================================================================
 
+    #[\Override]
     public function clone(): static
     {
         return clone $this;
@@ -85,6 +89,7 @@ class ReferenceQueryBuilder implements ReferenceQueryBuilderInterface
      * Recognised property names: 'wheres', 'orders', 'limit', 'offset', 'randomOrder'.
      */
     /** @param list<string> $properties */
+    #[\Override]
     public function cloneWithout(array $properties): static
     {
         $clone = clone $this;
@@ -103,6 +108,7 @@ class ReferenceQueryBuilder implements ReferenceQueryBuilderInterface
     }
 
     /** Return a fresh builder for the same table / repository. */
+    #[\Override]
     public function newQuery(): static
     {
         return new static($this->table, $this->repository, $this->processor);
@@ -133,11 +139,10 @@ class ReferenceQueryBuilder implements ReferenceQueryBuilderInterface
 
                 $where['valueSet'] = array_fill_keys($where['values'], true);
             } elseif ($where['type'] === 'rowValuesIn') {
-                // Build tupleSet hashmap: "v1|v2" => true for O(1) lookup
+                // Build tupleSet hashmap: CompositeKey::of($tuple) => true for O(1) lookup
                 $tupleSet = [];
                 foreach ($where['tuples'] as $tuple) {
-                    $key = implode('|', array_map('strval', $tuple));
-                    $tupleSet[$key] = true;
+                    $tupleSet[CompositeKey::of($tuple)] = true;
                 }
                 $where['tupleSet'] = $tupleSet;
             }

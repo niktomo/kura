@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Loader;
 
 use Kura\Contracts\VersionsLoaderInterface;
@@ -11,15 +13,16 @@ use Kura\Contracts\VersionsLoaderInterface;
  *   id,version,activated_at
  *   1,v1.0.0,2024-01-01 00:00:00
  */
-final class CsvVersionResolver implements VersionsLoaderInterface
+final readonly class CsvVersionResolver implements VersionsLoaderInterface
 {
     public function __construct(
-        private readonly string $versionsFilePath,
+        private string $versionsFilePath,
     ) {}
 
     /**
      * @return list<array{version: string, activated_at: string}>
      */
+    #[\Override]
     public function loadAll(): array
     {
         if (! file_exists($this->versionsFilePath)) {

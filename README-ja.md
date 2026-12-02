@@ -7,7 +7,7 @@
 
 [![Tests](https://github.com/niktomo/kura/actions/workflows/tests.yml/badge.svg)](https://github.com/niktomo/kura/actions/workflows/tests.yml)
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/niktomo/kura.svg)](https://packagist.org/packages/niktomo/kura)
-[![PHP Version](https://img.shields.io/badge/php-%5E8.2-blue)](https://www.php.net/)
+[![PHP Version](https://img.shields.io/badge/php-%5E8.3-blue)](https://www.php.net/)
 [![License](https://img.shields.io/github/license/niktomo/kura)](LICENSE)
 
 **Kura**（蔵）は、リファレンスデータを APCu にキャッシュし、**Laravel QueryBuilder 互換の API** で検索できる Laravel パッケージです。
@@ -28,9 +28,9 @@ Kura は APCu（インプロセスメモリ）をバックエンドとする Que
 
 ## 要件
 
-- PHP 8.2 / 8.3 / 8.4（8.5 以降も動作する見込み）
-- Laravel ^11.0 / ^12.0 / ^13.0
-- APCu 拡張 (`pecl install apcu`)
+- PHP ^8.3（8.3 / 8.4 / 8.5 / 8.6 でテスト済み）
+- Laravel ^13.0（PHP 8.2 や Laravel 11 / 12 では 0.9 系を使う: `composer require niktomo/kura:^0.9`）
+- APCu 拡張 (`pecl install apcu`)。PHP 8.6 では APCu の最新リリース 5.1.28 がビルドできません。8.6 対応のリリースが出るまでは [master ブランチ](https://github.com/krakjoe/apcu) からビルドしてください。
 
 > **Laravel Octane は現在非対応です。** 永続プロセスで必要なリクエスト境界でのステートリセット（バージョンリゾルバー・オーバーライド）が未実装です。Octane 対応は v1.0 で予定しています。
 
@@ -392,6 +392,8 @@ Kura のスコープは意図的に絞られています。中心となる操作
 
 全オプションは [`config/kura.php`](config/kura.php) にあります。以下は完全なリファレンスです。
 
+設定値は Kura が読むときに型を検査します。型が違うと、キー名入りの `InvalidArgumentException` になります。整数は数字だけの文字列（`env()` が返す形）でも、真偽値は `0` / `1` / `'true'` / `'false'` でも指定できます。
+
 ```php
 return [
     // APCu キープレフィックス
@@ -408,6 +410,8 @@ return [
     ],
 
     // rebuild ロックの TTL（秒）。Loader 実行時間の 1.5〜2倍を目安に設定。
+    // rebuild がこれより長引くと、別プロセスが並行して 2 つ目の rebuild を始めることがある。
+    // その場合も、先に始めたプロセスは終了時に 2 つ目のプロセスのロックを解放しない。
     'lock_ttl' => 60,
 
     // rebuild 戦略
@@ -523,7 +527,7 @@ return [
 `orderBy` にインデックス列を指定すると APCu に保存済みのソート済みインデックスをそのまま走査（インデックスウォーク）— PHP ソート不要。
 `orderBy` に**インデックスなし列**を指定した場合はマッチした全レコードを PHP 側で収集してからソート（O(N) メモリ）。大量データのテーブルでは、頻繁にソートするカラムにインデックスを宣言することを推奨します。
 
-> Docker 環境で `php benchmarks/benchmark.php` を実行して再現できます。
+> 再現するには `docker compose run --rm php php benchmarks/benchmark.php` を実行します（PHP 8.4 + APCu、設定は `.docker/php.ini`）。下の JIT + igbinary の数値は `php-jit` サービスで測ったものです。`--size=1000,10000` や `--iterations=200` を付けると短時間で終わります。
 
 ### JIT + igbinary 有効時（100K件・p95）
 

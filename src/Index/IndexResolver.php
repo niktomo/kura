@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Index;
 
 use Kura\Exceptions\IndexInconsistencyException;
 use Kura\Store\StoreInterface;
+use Kura\Support\CompositeKey;
 
 /**
  * Resolves candidate IDs from stored indexes using where conditions.
@@ -14,21 +17,21 @@ use Kura\Store\StoreInterface;
  * Returns null when the condition cannot be resolved via index (full scan needed).
  * Returns list<int|string> when IDs were successfully resolved.
  */
-final class IndexResolver
+final readonly class IndexResolver
 {
     /** @var array<string, true> */
-    private readonly array $indexedColumnsMap;
+    private array $indexedColumnsMap;
 
     /**
      * @param  array<string, true>  $indexedColumns  set of indexed column names
      * @param  list<string>  $compositeNames  composite index names (e.g. 'country|type')
      */
     public function __construct(
-        private readonly StoreInterface $store,
-        private readonly string $table,
-        private readonly string $version,
+        private StoreInterface $store,
+        private string $table,
+        private string $version,
         array $indexedColumns,
-        private readonly array $compositeNames,
+        private array $compositeNames,
     ) {
         $this->indexedColumnsMap = $indexedColumns;
     }
@@ -163,7 +166,7 @@ final class IndexResolver
             } elseif ($type === 'in' && ! $where['not']) {
                 /** @var string $column */
                 $column = $where['column'];
-                $colValues[$column] = array_map('strval', $where['values']);
+                $colValues[$column] = array_map(strval(...), $where['values']);
             } else {
                 return null;
             }
@@ -177,7 +180,6 @@ final class IndexResolver
             }
 
             $allMatch = true;
-            /** @var list<list<string>> $valueGroups */
             $valueGroups = [];
             foreach ($cols as $col) {
                 if (! array_key_exists($col, $colValues)) {
@@ -204,8 +206,7 @@ final class IndexResolver
             // Cartesian product of value groups → hashmap key lookups
             $ids = [];
             foreach ($this->cartesian($valueGroups) as $combo) {
-                $key = implode('|', $combo);
-                foreach ($map[$key] ?? [] as $id) {
+                foreach ($map[CompositeKey::of($combo)] ?? [] as $id) {
                     $ids[] = $id;
                 }
             }
@@ -277,11 +278,9 @@ final class IndexResolver
             );
         }
 
-        /** @var array<int|string, true> $idSet */
         $idSet = [];
         foreach ($where['tuples'] as $tuple) {
-            $key = implode('|', array_map('strval', $tuple));
-            foreach ($map[$key] ?? [] as $id) {
+            foreach ($map[CompositeKey::of($tuple)] ?? [] as $id) {
                 $idSet[$id] = true;
             }
         }

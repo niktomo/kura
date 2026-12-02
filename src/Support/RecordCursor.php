@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Support;
 
 use Kura\CacheRepository;
@@ -173,7 +175,6 @@ class RecordCursor
         }
 
         // Reservoir sampling: keep at most $reservoirSize items
-        /** @var list<array<string, mixed>> $reservoir */
         $reservoir = [];
         $seen = 0;
 
