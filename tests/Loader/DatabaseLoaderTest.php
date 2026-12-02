@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Tests\Loader;
 
 use Illuminate\Database\Schema\Blueprint;

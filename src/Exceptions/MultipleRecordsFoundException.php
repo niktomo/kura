@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Exceptions;
 
 final class MultipleRecordsFoundException extends \RuntimeException

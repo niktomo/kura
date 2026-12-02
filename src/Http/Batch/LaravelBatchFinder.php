@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Http\Batch;
 
 use Illuminate\Support\Facades\Bus;

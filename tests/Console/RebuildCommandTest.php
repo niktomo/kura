@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Tests\Console;
 
 use Illuminate\Testing\PendingCommand;

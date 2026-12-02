@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;

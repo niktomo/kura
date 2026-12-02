@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Version;
 
 use Kura\Contracts\VersionResolverInterface;

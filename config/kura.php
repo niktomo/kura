@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Kura\Http\Controllers\WarmController;
 use Kura\Http\Controllers\WarmStatusController;
 

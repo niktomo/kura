@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Kura\Tests\Store;
 
 use Kura\Store\ApcuStore;
