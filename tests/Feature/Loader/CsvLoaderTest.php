@@ -59,7 +59,7 @@ class CsvLoaderTest extends TestCase
     private function writeVersionsCsv(array $rows): void
     {
         $fp = fopen($this->tmpDir.'/versions.csv', 'w');
-        assert($fp !== false);
+        $this->assertNotFalse($fp, 'テスト用の CSV ファイルを書き込み用に開けること');
         fputcsv($fp, ['id', 'version', 'activated_at'], escape: '');
         foreach ($rows as $row) {
             fputcsv($fp, [$row['id'], $row['version'], $row['activated_at']], escape: '');
@@ -74,7 +74,7 @@ class CsvLoaderTest extends TestCase
     private function writeCsv(string $path, array $headers, array $rows): void
     {
         $fp = fopen($path, 'w');
-        assert($fp !== false);
+        $this->assertNotFalse($fp, 'テスト用の CSV ファイルを書き込み用に開けること');
         fputcsv($fp, $headers, escape: '');
         foreach ($rows as $row) {
             fputcsv($fp, $row, escape: '');

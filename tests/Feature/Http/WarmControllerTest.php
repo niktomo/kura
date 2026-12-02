@@ -13,6 +13,7 @@ use Kura\KuraServiceProvider;
 use Kura\Store\ArrayStore;
 use Kura\Store\StoreInterface;
 use Kura\Tests\Support\InMemoryLoader;
+use Kura\Tests\Support\ResolvesApplication;
 use Orchestra\Testbench\TestCase;
 
 /**
@@ -24,6 +25,8 @@ use Orchestra\Testbench\TestCase;
  */
 class WarmControllerTest extends TestCase
 {
+    use ResolvesApplication;
+
     private ArrayStore $store;
 
     /** @var list<array<string, mixed>> */
@@ -55,9 +58,8 @@ class WarmControllerTest extends TestCase
     {
         parent::setUp();
 
-        assert($this->app !== null);
         /** @var KuraManager $manager */
-        $manager = $this->app->make(KuraManager::class);
+        $manager = $this->application()->make(KuraManager::class);
 
         $manager->register('products', new InMemoryLoader(
             records: $this->products,
@@ -143,8 +145,7 @@ class WarmControllerTest extends TestCase
     public function test_warm_returns_empty_when_no_tables(): void
     {
         // Given: no tables registered (fresh manager)
-        assert($this->app !== null);
-        $this->app->singleton(KuraManager::class, fn ($app) => new KuraManager(
+        $this->application()->singleton(KuraManager::class, fn ($app) => new KuraManager(
             store: $app->make(StoreInterface::class),
         ));
 
@@ -165,13 +166,12 @@ class WarmControllerTest extends TestCase
     public function test_warm_custom_path(): void
     {
         // Given: warm.path is overridden
-        assert($this->app !== null);
-        $this->app['config']->set('kura.warm.path', 'custom/warm');
+        $this->application()['config']->set('kura.warm.path', 'custom/warm');
 
         // Note: Route path is set at boot time, so the original path still works.
         // This test verifies the config value is respected.
         /** @var string $path */
-        $path = $this->app['config']->get('kura.warm.path');
+        $path = $this->application()['config']->get('kura.warm.path');
         $this->assertSame('custom/warm', $path, 'Custom path should be configurable');
     }
 
@@ -184,8 +184,7 @@ class WarmControllerTest extends TestCase
         // Given: rebuild strategy = queue, job_batches table exists
         Bus::fake();
         Schema::shouldReceive('hasTable')->with('job_batches')->andReturn(true);
-        assert($this->app !== null);
-        $this->app['config']->set('kura.rebuild.strategy', 'queue');
+        $this->application()['config']->set('kura.rebuild.strategy', 'queue');
 
         // When: POST /kura/warm
         $response = $this->postJson('/kura/warm', [], [
@@ -208,10 +207,9 @@ class WarmControllerTest extends TestCase
         // Given: queue config specifies connection and queue name, job_batches table exists
         Bus::fake();
         Schema::shouldReceive('hasTable')->with('job_batches')->andReturn(true);
-        assert($this->app !== null);
-        $this->app['config']->set('kura.rebuild.strategy', 'queue');
-        $this->app['config']->set('kura.rebuild.queue.connection', 'redis');
-        $this->app['config']->set('kura.rebuild.queue.queue', 'kura-jobs');
+        $this->application()['config']->set('kura.rebuild.strategy', 'queue');
+        $this->application()['config']->set('kura.rebuild.queue.connection', 'redis');
+        $this->application()['config']->set('kura.rebuild.queue.queue', 'kura-jobs');
 
         // When: POST /kura/warm
         $this->postJson('/kura/warm', [], [
@@ -233,8 +231,7 @@ class WarmControllerTest extends TestCase
         // Given: rebuild strategy = queue, version override requested, job_batches table exists
         Bus::fake();
         Schema::shouldReceive('hasTable')->with('job_batches')->andReturn(true);
-        assert($this->app !== null);
-        $this->app['config']->set('kura.rebuild.strategy', 'queue');
+        $this->application()['config']->set('kura.rebuild.strategy', 'queue');
 
         // When: POST /kura/warm?version=v2.0.0
         $response = $this->postJson('/kura/warm?version=v2.0.0', [], [
@@ -253,11 +250,10 @@ class WarmControllerTest extends TestCase
         // Given: two tables registered, strategy = queue, job_batches table exists
         Bus::fake();
         Schema::shouldReceive('hasTable')->with('job_batches')->andReturn(true);
-        assert($this->app !== null);
-        $this->app['config']->set('kura.rebuild.strategy', 'queue');
+        $this->application()['config']->set('kura.rebuild.strategy', 'queue');
 
         /** @var KuraManager $manager */
-        $manager = $this->app->make(KuraManager::class);
+        $manager = $this->application()->make(KuraManager::class);
         $manager->register('categories', new InMemoryLoader(
             records: [['id' => 1, 'name' => 'Electronics']],
             columns: ['id' => 'int', 'name' => 'string'],
@@ -278,8 +274,7 @@ class WarmControllerTest extends TestCase
     {
         // Given: strategy = queue but job_batches table does not exist
         Bus::fake();
-        assert($this->app !== null);
-        $this->app['config']->set('kura.rebuild.strategy', 'queue');
+        $this->application()['config']->set('kura.rebuild.strategy', 'queue');
 
         // Simulate missing job_batches table via Schema mock
         Schema::shouldReceive('hasTable')
@@ -303,8 +298,7 @@ class WarmControllerTest extends TestCase
     public function test_warm_rejects_when_token_not_configured(): void
     {
         // Given: warm.token is empty
-        assert($this->app !== null);
-        $this->app['config']->set('kura.warm.token', '');
+        $this->application()['config']->set('kura.warm.token', '');
 
         // When: POST /kura/warm with any token
         $response = $this->postJson('/kura/warm', [], [

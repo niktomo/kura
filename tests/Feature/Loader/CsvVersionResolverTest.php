@@ -40,7 +40,7 @@ class CsvVersionResolverTest extends TestCase
     {
         $path = $this->tmpDir.'/versions.csv';
         $fp = fopen($path, 'w');
-        assert($fp !== false);
+        $this->assertNotFalse($fp, 'テスト用の CSV ファイルを書き込み用に開けること');
         fputcsv($fp, ['id', 'version', 'activated_at'], escape: '');
         foreach ($rows as $row) {
             fputcsv($fp, [$row['id'], $row['version'], $row['activated_at']], escape: '');

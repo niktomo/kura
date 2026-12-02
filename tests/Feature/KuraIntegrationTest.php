@@ -11,6 +11,7 @@ use Kura\KuraServiceProvider;
 use Kura\Store\ArrayStore;
 use Kura\Store\StoreInterface;
 use Kura\Tests\Support\InMemoryLoader;
+use Kura\Tests\Support\ResolvesApplication;
 use Kura\Version\CachedVersionResolver;
 use Orchestra\Testbench\TestCase;
 
@@ -23,6 +24,8 @@ use Orchestra\Testbench\TestCase;
  */
 class KuraIntegrationTest extends TestCase
 {
+    use ResolvesApplication;
+
     #[\Override]
     protected function getPackageProviders($app): array
     {
@@ -52,9 +55,7 @@ class KuraIntegrationTest extends TestCase
 
     private function manager(): KuraManager
     {
-        assert($this->app !== null);
-
-        return $this->app->make(KuraManager::class);
+        return $this->application()->make(KuraManager::class);
     }
 
     private function registerSampleData(): void
@@ -101,8 +102,7 @@ class KuraIntegrationTest extends TestCase
     {
         // Given the ServiceProvider is loaded
         // When resolving VersionResolverInterface from the container
-        assert($this->app !== null);
-        $resolver = $this->app->make(VersionResolverInterface::class);
+        $resolver = $this->application()->make(VersionResolverInterface::class);
 
         // Then it should implement VersionResolverInterface
         $this->assertInstanceOf(
@@ -115,8 +115,7 @@ class KuraIntegrationTest extends TestCase
     public function test_version_resolver_is_cached_by_default(): void
     {
         // Given the default config with cache_ttl > 0
-        assert($this->app !== null);
-        $resolver = $this->app->make(VersionResolverInterface::class);
+        $resolver = $this->application()->make(VersionResolverInterface::class);
 
         // Then it should be wrapped in CachedVersionResolver
         $this->assertInstanceOf(

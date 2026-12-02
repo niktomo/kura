@@ -89,17 +89,14 @@ class ArrayStoreTest extends TestCase
         $this->store->putRecord('users', $this->version, 1, ['id' => 1, 'name' => 'Alice'], 3600);
         $this->store->putRecord('products', $this->version, 1, ['id' => 1, 'name' => 'Widget'], 3600);
 
-        $aliceRecord = $this->store->getRecord('users', $this->version, 1);
-        $widgetRecord = $this->store->getRecord('products', $this->version, 1);
-        assert(is_array($aliceRecord) && is_array($widgetRecord));
         $this->assertSame(
-            'Alice',
-            $aliceRecord['name'],
+            ['id' => 1, 'name' => 'Alice'],
+            $this->store->getRecord('users', $this->version, 1),
             'User record should contain Alice, not Widget',
         );
         $this->assertSame(
-            'Widget',
-            $widgetRecord['name'],
+            ['id' => 1, 'name' => 'Widget'],
+            $this->store->getRecord('products', $this->version, 1),
             'Product record should contain Widget, not Alice',
         );
     }

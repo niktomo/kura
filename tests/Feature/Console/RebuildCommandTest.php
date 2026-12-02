@@ -11,6 +11,7 @@ use Kura\Loader\LoaderInterface;
 use Kura\Store\ArrayStore;
 use Kura\Store\StoreInterface;
 use Kura\Tests\Support\InMemoryLoader;
+use Kura\Tests\Support\ResolvesApplication;
 use Orchestra\Testbench\TestCase;
 
 /**
@@ -22,6 +23,8 @@ use Orchestra\Testbench\TestCase;
  */
 class RebuildCommandTest extends TestCase
 {
+    use ResolvesApplication;
+
     private ArrayStore $store;
 
     #[\Override]
@@ -39,9 +42,7 @@ class RebuildCommandTest extends TestCase
 
     private function manager(): KuraManager
     {
-        assert($this->app !== null);
-
-        return $this->app->make(KuraManager::class);
+        return $this->application()->make(KuraManager::class);
     }
 
     /**
@@ -50,7 +51,7 @@ class RebuildCommandTest extends TestCase
     private function runArtisan(string $command, array $parameters = []): PendingCommand
     {
         $result = $this->artisan($command, $parameters);
-        assert($result instanceof PendingCommand);
+        $this->assertInstanceOf(PendingCommand::class, $result, 'artisan() が PendingCommand を返すこと');
 
         return $result;
     }

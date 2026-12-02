@@ -12,6 +12,7 @@ use Kura\Loader\StaticVersionResolver;
 use Kura\Store\ArrayStore;
 use Kura\Store\StoreInterface;
 use Kura\Tests\Support\ProductModel;
+use Kura\Tests\Support\ResolvesApplication;
 use Orchestra\Testbench\TestCase;
 use Symfony\Component\Yaml\Yaml;
 
@@ -24,6 +25,8 @@ use Symfony\Component\Yaml\Yaml;
  */
 class DatabaseLoaderTest extends TestCase
 {
+    use ResolvesApplication;
+
     private string $tmpDir;
 
     #[\Override]
@@ -62,8 +65,7 @@ class DatabaseLoaderTest extends TestCase
             ],
         ]);
 
-        assert($this->app !== null);
-        $schema = $this->app['db']->connection()->getSchemaBuilder();
+        $schema = $this->application()['db']->connection()->getSchemaBuilder();
         $schema->create('products', function (Blueprint $table) {
             $table->id();
             $table->string('name');
@@ -71,7 +73,7 @@ class DatabaseLoaderTest extends TestCase
             $table->integer('price');
         });
 
-        $this->app['db']->table('products')->insert([
+        $this->application()['db']->table('products')->insert([
             ['name' => 'Widget A', 'country' => 'JP', 'price' => 500],
             ['name' => 'Widget B', 'country' => 'US', 'price' => 200],
             ['name' => 'Widget C', 'country' => 'JP', 'price' => 100],
@@ -237,9 +239,8 @@ class DatabaseLoaderTest extends TestCase
     public function test_query_builder_loader_yields_all_records(): void
     {
         // Given: a products table with 3 records
-        assert($this->app !== null);
         $loader = new QueryBuilderLoader(
-            query: $this->app['db']->table('products'),
+            query: $this->application()['db']->table('products'),
             tableDirectory: $this->tmpDir.'/products',
             resolver: new StaticVersionResolver('v1.0.0'),
         );
@@ -255,9 +256,8 @@ class DatabaseLoaderTest extends TestCase
     public function test_query_builder_loader_returns_columns_from_table_yaml(): void
     {
         // Given
-        assert($this->app !== null);
         $loader = new QueryBuilderLoader(
-            query: $this->app['db']->table('products'),
+            query: $this->application()['db']->table('products'),
             tableDirectory: $this->tmpDir.'/products',
         );
 
@@ -278,9 +278,8 @@ class DatabaseLoaderTest extends TestCase
                 ['columns' => ['price'], 'unique' => false],
             ],
         ]);
-        assert($this->app !== null);
         $loader = new QueryBuilderLoader(
-            query: $this->app['db']->table('products'),
+            query: $this->application()['db']->table('products'),
             tableDirectory: $this->tmpDir.'/products',
         );
 
@@ -299,9 +298,8 @@ class DatabaseLoaderTest extends TestCase
             'primary_key' => 'sku',
             'columns' => ['sku' => 'string', 'name' => 'string'],
         ]);
-        assert($this->app !== null);
         $loader = new QueryBuilderLoader(
-            query: $this->app['db']->table('products'),
+            query: $this->application()['db']->table('products'),
             tableDirectory: $this->tmpDir.'/products',
         );
 
@@ -312,9 +310,8 @@ class DatabaseLoaderTest extends TestCase
     public function test_query_builder_loader_returns_default_primary_key_when_not_specified(): void
     {
         // Given — table.yaml without primary_key field
-        assert($this->app !== null);
         $loader = new QueryBuilderLoader(
-            query: $this->app['db']->table('products'),
+            query: $this->application()['db']->table('products'),
             tableDirectory: $this->tmpDir.'/products',
         );
 
@@ -324,9 +321,8 @@ class DatabaseLoaderTest extends TestCase
 
     public function test_query_builder_loader_returns_version_from_resolver(): void
     {
-        assert($this->app !== null);
         $loader = new QueryBuilderLoader(
-            query: $this->app['db']->table('products'),
+            query: $this->application()['db']->table('products'),
             tableDirectory: $this->tmpDir.'/products',
             resolver: new StaticVersionResolver('v3.0.0'),
         );
@@ -337,9 +333,8 @@ class DatabaseLoaderTest extends TestCase
     public function test_query_builder_loader_with_where_clause(): void
     {
         // Given: query with price > 150
-        assert($this->app !== null);
         $loader = new QueryBuilderLoader(
-            query: $this->app['db']->table('products')->where('price', '>', 150),
+            query: $this->application()['db']->table('products')->where('price', '>', 150),
             tableDirectory: $this->tmpDir.'/products',
         );
 
