@@ -30,15 +30,14 @@ final readonly class DatabaseVersionResolver implements VersionsLoaderInterface
     #[\Override]
     public function loadAll(): array
     {
-        /** @var list<object> $rows */
         $rows = $this->connection->table($this->table)
             ->orderBy($this->startAtColumn)
             ->get([$this->versionColumn, $this->startAtColumn])
             ->all();
 
-        return array_map(fn ($row) => [
+        return array_values(array_map(fn (\stdClass $row): array => [
             'version' => (string) $row->{$this->versionColumn},
             'activated_at' => (string) $row->{$this->startAtColumn},
-        ], $rows);
+        ], $rows));
     }
 }

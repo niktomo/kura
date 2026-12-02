@@ -33,7 +33,7 @@ final class TableDefinitionReader
 
     private ?string $primaryKey = null;
 
-    /** @var array<string, mixed>|null */
+    /** @var array<mixed>|null */
     private ?array $yaml = null;
 
     public function __construct(private readonly string $tableDirectory) {}
@@ -53,13 +53,10 @@ final class TableDefinitionReader
             return $this->columns = [];
         }
 
-        /** @var array<string, mixed> $rawColumns */
-        $rawColumns = $yaml['columns'];
-
         $types = [];
-        foreach ($rawColumns as $column => $type) {
+        foreach ($yaml['columns'] as $column => $type) {
             if (is_string($type)) {
-                $types[$column] = $type;
+                $types[(string) $column] = $type;
             }
         }
 
@@ -81,11 +78,8 @@ final class TableDefinitionReader
             return $this->indexes = [];
         }
 
-        /** @var list<mixed> $rawIndexes */
-        $rawIndexes = array_values($yaml['indexes']);
-
         $indexes = [];
-        foreach ($rawIndexes as $entry) {
+        foreach ($yaml['indexes'] as $entry) {
             if (! is_array($entry)) {
                 continue;
             }
@@ -94,11 +88,8 @@ final class TableDefinitionReader
                 continue;
             }
 
-            /** @var list<mixed> $cols */
-            $cols = array_values($entry['columns']);
-
             $columns = [];
-            foreach ($cols as $col) {
+            foreach ($entry['columns'] as $col) {
                 if (is_string($col) && $col !== '') {
                     $columns[] = $col;
                 }
@@ -135,7 +126,7 @@ final class TableDefinitionReader
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<mixed>
      */
     private function loadYaml(): array
     {
@@ -154,7 +145,6 @@ final class TableDefinitionReader
             return $this->yaml = [];
         }
 
-        /** @var array<string, mixed>|null $parsed */
         $parsed = Yaml::parse($content);
 
         return $this->yaml = is_array($parsed) ? $parsed : [];
