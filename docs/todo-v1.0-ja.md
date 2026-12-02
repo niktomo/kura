@@ -7,7 +7,7 @@ Laravel Octane サポートと全環境でのリクエスト単位バージョ�
 ## 状況
 
 - **A・B・C は完了**（0.9.0 から）: `resetRequestCache()`、`resetForRequest()`、Octane の `RequestReceived` リスナー、auto-discover でのコンテナのリゾルバー。
-- **Octane に対応**（未リリース）: Swoole・FrankenPHP・RoadRunner を `tests/E2E/Octane` で CI で確かめている（RoadRunner はワーカーごとに 1 つのキャッシュで動く。README を参照）。
+- **Octane に対応**（0.13.0）: Swoole・FrankenPHP・RoadRunner を `tests/E2E/Octane` で CI で確かめている（RoadRunner はワーカーごとに 1 つのキャッシュで動く。README を参照）。
 - **D は未完了**: `CachedVersionResolver` は `ClockInterface` を受け取るが、`DatabaseVersionResolver` と `CsvVersionResolver` はまだ。
 
 ---
