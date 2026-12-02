@@ -111,13 +111,6 @@ class ReferenceQueryBuilderFirstCountTest extends TestCase
     // cursor()
     // -------------------------------------------------------------------------
 
-    public function test_cursor_returns_generator(): void
-    {
-        $cursor = $this->builder()->cursor();
-
-        $this->assertInstanceOf(\Generator::class, $cursor, 'cursor() should return a Generator instance');
-    }
-
     public function test_cursor_yields_matching_records(): void
     {
         $cursor = $this->builder()->where('status', 'active')->cursor();

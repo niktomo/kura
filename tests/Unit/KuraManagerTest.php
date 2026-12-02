@@ -67,23 +67,6 @@ class KuraManagerTest extends TestCase
     // table() returns a ReferenceQueryBuilder
     // -------------------------------------------------------------------------
 
-    public function test_table_returns_query_builder(): void
-    {
-        // Arrange
-        $loader = new InMemoryLoader([['id' => 1, 'name' => 'Alice']]);
-        $this->manager->register('users', $loader);
-
-        // Act
-        $builder = $this->manager->table('users');
-
-        // Assert
-        $this->assertInstanceOf(
-            ReferenceQueryBuilder::class,
-            $builder,
-            'table() should return a ReferenceQueryBuilder instance',
-        );
-    }
-
     public function test_table_throws_for_unregistered(): void
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -132,42 +115,21 @@ class KuraManagerTest extends TestCase
         );
     }
 
-    public function test_processor_returns_cache_processor(): void
-    {
-        // Arrange
-        $loader = new InMemoryLoader([['id' => 1, 'name' => 'Alice']]);
-        $this->manager->register('users', $loader);
-
-        // Act
-        $processor = $this->manager->processor('users');
-
-        // Assert
-        $this->assertInstanceOf(
-            CacheProcessor::class,
-            $processor,
-            'processor() should return a CacheProcessor instance',
-        );
-    }
-
     // -------------------------------------------------------------------------
     // register with factory closure
     // -------------------------------------------------------------------------
 
-    public function test_register_with_factory_closure_returns_query_builder(): void
+    public function test_a_table_registered_with_a_factory_closure_is_queried_from_its_loader(): void
     {
         // Arrange
         $loader = new InMemoryLoader([['id' => 1, 'name' => 'Alice']]);
-        $this->manager->register('users', fn () => $loader);
+        $this->manager->register('users', static fn (): InMemoryLoader => $loader);
 
         // Act
-        $builder = $this->manager->table('users');
+        $record = $this->manager->table('users')->find(1);
 
         // Assert
-        $this->assertInstanceOf(
-            ReferenceQueryBuilder::class,
-            $builder,
-            'table() should work when loader was registered as a factory closure',
-        );
+        $this->assertSame(['id' => 1, 'name' => 'Alice'], $record, 'ファクトリで登録したテーブルも、そのローダーのデータを返すこと');
     }
 
     public function test_factory_closure_is_not_invoked_until_first_access(): void

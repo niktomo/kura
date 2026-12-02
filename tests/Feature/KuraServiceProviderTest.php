@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kura\Tests\Feature;
 
+use Illuminate\Support\Facades\File;
 use Illuminate\Testing\PendingCommand;
 use Kura\CacheProcessor;
 use Kura\CacheRepository;
@@ -84,16 +85,23 @@ class KuraServiceProviderTest extends TestCase
         $this->assertSame('kura', $prefix, 'Config should be merged with default prefix');
     }
 
-    public function test_config_publish_path_is_registered(): void
+    public function test_config_can_be_published_to_the_application(): void
     {
-        // When: checking registered publish groups
-        $publishes = KuraServiceProvider::$publishes[KuraServiceProvider::class] ?? [];
+        // Given
+        $target = config_path('kura.php');
+        File::delete($target);
 
-        // Then: kura config should be in publish list
-        $this->assertNotEmpty($publishes, 'ServiceProvider should register config for publishing');
+        try {
+            // When
+            $command = $this->artisan('vendor:publish', ['--tag' => 'kura-config']);
+            $this->assertInstanceOf(PendingCommand::class, $command, 'artisan() が PendingCommand を返すこと');
+            $command->assertSuccessful()->run();
 
-        $configTarget = config_path('kura.php');
-        $this->assertContains($configTarget, $publishes, 'Published config should target config_path("kura.php")');
+            // Then
+            $this->assertFileEquals(__DIR__.'/../../config/kura.php', $target, 'kura-config タグでパッケージの設定ファイルが config/kura.php に公開されること');
+        } finally {
+            File::delete($target);
+        }
     }
 
     public function test_rebuild_command_is_registered(): void
@@ -272,12 +280,26 @@ class KuraServiceProviderTest extends TestCase
         $this->application()->make(KuraManager::class);
     }
 
-    public function test_version_resolver_is_bound(): void
+    public function test_version_resolver_reads_the_configured_csv_and_pins_the_version_for_the_request(): void
     {
-        // When: resolving VersionResolverInterface
-        $resolver = $this->application()->make(VersionResolverInterface::class);
+        // Given: versions.csv では v1.0.0 が有効
+        $csv = tempnam(sys_get_temp_dir(), 'kura-versions-') ?: $this->fail('一時ファイルを作れること');
+        File::put($csv, "id,version,activated_at\n1,v1.0.0,2020-01-01 00:00:00\n");
+        $this->application()['config']->set('kura.version.csv_path', $csv);
 
-        // Then: non-null, correct type
-        $this->assertInstanceOf(VersionResolverInterface::class, $resolver, 'VersionResolverInterface should be bound');
+        try {
+            $resolver = $this->application()->make(VersionResolverInterface::class);
+            $first = $resolver->resolve();
+
+            // When: 同じリクエストの途中で v2.0.0 が有効になる
+            File::put($csv, "id,version,activated_at\n1,v1.0.0,2020-01-01 00:00:00\n2,v2.0.0,2020-06-01 00:00:00\n");
+            $second = $resolver->resolve();
+        } finally {
+            File::delete($csv);
+        }
+
+        // Then
+        $this->assertSame('v1.0.0', $first, '設定した CSV で有効なバージョンが返ること');
+        $this->assertSame('v1.0.0', $second, '同じリクエストの間はバージョンが固定されること');
     }
 }

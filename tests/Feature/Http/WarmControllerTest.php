@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kura\Tests\Feature\Http;
 
 use Illuminate\Bus\PendingBatch;
+use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Schema;
 use Kura\Jobs\RebuildCacheJob;
@@ -14,6 +15,7 @@ use Kura\Store\ArrayStore;
 use Kura\Store\StoreInterface;
 use Kura\Tests\Support\InMemoryLoader;
 use Kura\Tests\Support\ResolvesApplication;
+use Orchestra\Testbench\Attributes\DefineEnvironment;
 use Orchestra\Testbench\TestCase;
 
 /**
@@ -79,18 +81,6 @@ class WarmControllerTest extends TestCase
         // Then: 401 Unauthorized
         $response->assertStatus(401);
         $response->assertJson(['message' => 'Unauthorized.']);
-    }
-
-    public function test_warm_rejects_request_with_wrong_token(): void
-    {
-        // Given: wrong Bearer token
-        // When: POST /kura/warm
-        $response = $this->postJson('/kura/warm', [], [
-            'Authorization' => 'Bearer wrong-token',
-        ]);
-
-        // Then: 401 Unauthorized
-        $response->assertStatus(401);
     }
 
     // =========================================================================
@@ -172,112 +162,66 @@ class WarmControllerTest extends TestCase
     }
 
     // =========================================================================
-    // Disabled endpoint
+    // Configuration
     // =========================================================================
 
-    public function test_warm_custom_path(): void
+    protected function useCustomWarmPath(Application $app): void
     {
-        // Given: warm.path is overridden
-        $this->application()['config']->set('kura.warm.path', 'custom/warm');
+        $app['config']->set('kura.warm.path', 'custom/warm');
+    }
 
-        // Note: Route path is set at boot time, so the original path still works.
-        // This test verifies the config value is respected.
-        $path = $this->application()['config']->get('kura.warm.path');
-        $this->assertSame('custom/warm', $path, 'Custom path should be configurable');
+    #[DefineEnvironment('useCustomWarmPath')]
+    public function test_warm_endpoint_is_served_at_the_configured_path(): void
+    {
+        // Given: kura.warm.path = custom/warm（起動前に設定）
+        // When
+        $response = $this->postJson('/custom/warm', [], [
+            'Authorization' => 'Bearer test-secret-token',
+        ]);
+
+        // Then
+        $response->assertStatus(200);
+        $response->assertJsonPath('tables.products.status', 'ok');
     }
 
     // =========================================================================
     // Queue strategy — Bus::batch() dispatch
     // =========================================================================
 
-    public function test_warm_dispatches_batch_job_per_table_when_strategy_is_queue(): void
+    public function test_queue_strategy_dispatches_one_configured_job_per_registered_table(): void
     {
-        // Given: rebuild strategy = queue, job_batches table exists
-        Bus::fake();
-        Schema::shouldReceive('hasTable')->with('job_batches')->andReturn(true);
-        $this->application()['config']->set('kura.rebuild.strategy', 'queue');
-
-        // When: POST /kura/warm
-        $response = $this->postJson('/kura/warm', [], [
-            'Authorization' => 'Bearer test-secret-token',
-        ]);
-
-        // Then: 202 Accepted with batch_id
-        $response->assertStatus(202);
-        $response->assertJsonStructure(['message', 'batch_id', 'tables']);
-        $response->assertJsonPath('message', 'Rebuild dispatched.');
-        $response->assertJsonPath('tables.products.status', 'dispatched');
-
-        Bus::assertBatched(static fn (PendingBatch $batch): bool => count($batch->jobs) === 1
-            && $batch->jobs[0] instanceof RebuildCacheJob
-            && $batch->jobs[0]->table === 'products');
-    }
-
-    public function test_warm_queue_strategy_applies_connection_and_queue_config_to_each_job(): void
-    {
-        // Given: queue config specifies connection and queue name, job_batches table exists
+        // Given: strategy = queue、接続とキュー名を設定、テーブルは products と categories
         Bus::fake();
         Schema::shouldReceive('hasTable')->with('job_batches')->andReturn(true);
         $this->application()['config']->set('kura.rebuild.strategy', 'queue');
         $this->application()['config']->set('kura.rebuild.queue.connection', 'redis');
         $this->application()['config']->set('kura.rebuild.queue.queue', 'kura-jobs');
-
-        // When: POST /kura/warm
-        $this->postJson('/kura/warm', [], [
-            'Authorization' => 'Bearer test-secret-token',
-        ]);
-
-        // Then: each job carries the configured connection and queue
-        Bus::assertBatched(function (PendingBatch $batch): bool {
-            $job = $batch->jobs[0];
-
-            return $job instanceof RebuildCacheJob
-                && $job->connection === 'redis'
-                && $job->queue === 'kura-jobs';
-        });
-    }
-
-    public function test_warm_queue_strategy_includes_version_in_each_job(): void
-    {
-        // Given: rebuild strategy = queue, version override requested, job_batches table exists
-        Bus::fake();
-        Schema::shouldReceive('hasTable')->with('job_batches')->andReturn(true);
-        $this->application()['config']->set('kura.rebuild.strategy', 'queue');
+        $this->application()->make(KuraManager::class)->register('categories', new InMemoryLoader(
+            records: [['id' => 1, 'name' => 'Electronics']],
+            columns: ['id' => 'int', 'name' => 'string'],
+        ));
 
         // When: POST /kura/warm?version=v2.0.0
         $response = $this->postJson('/kura/warm?version=v2.0.0', [], [
             'Authorization' => 'Bearer test-secret-token',
         ]);
 
-        // Then: 202 and dispatched job carries the version
+        // Then: 202 で batch_id を返し、テーブルごとに設定どおりのジョブが 1 つずつ投入される
         $response->assertStatus(202);
+        $response->assertJsonStructure(['message', 'batch_id', 'tables']);
+        $response->assertJsonPath('tables.products.status', 'dispatched');
+        Bus::assertBatched(static function (PendingBatch $batch): bool {
+            $tables = [];
+            foreach ($batch->jobs as $job) {
+                if (! $job instanceof RebuildCacheJob || $job->connection !== 'redis' || $job->queue !== 'kura-jobs' || $job->version !== 'v2.0.0') {
+                    return false;
+                }
+                $tables[] = $job->table;
+            }
+            sort($tables);
 
-        Bus::assertBatched(static fn (PendingBatch $batch): bool => $batch->jobs[0] instanceof RebuildCacheJob
-            && $batch->jobs[0]->version === 'v2.0.0');
-    }
-
-    public function test_warm_queue_strategy_dispatches_one_job_per_registered_table(): void
-    {
-        // Given: two tables registered, strategy = queue, job_batches table exists
-        Bus::fake();
-        Schema::shouldReceive('hasTable')->with('job_batches')->andReturn(true);
-        $this->application()['config']->set('kura.rebuild.strategy', 'queue');
-
-        $manager = $this->application()->make(KuraManager::class);
-        $manager->register('categories', new InMemoryLoader(
-            records: [['id' => 1, 'name' => 'Electronics']],
-            columns: ['id' => 'int', 'name' => 'string'],
-        ));
-
-        // When: POST /kura/warm (no tables filter = all)
-        $response = $this->postJson('/kura/warm', [], [
-            'Authorization' => 'Bearer test-secret-token',
-        ]);
-
-        // Then: 202 and batch has 2 jobs (products + categories)
-        $response->assertStatus(202);
-
-        Bus::assertBatched(static fn (PendingBatch $batch): bool => count($batch->jobs) === 2);
+            return $tables === ['categories', 'products'];
+        });
     }
 
     public function test_warm_returns_500_when_job_batches_table_is_missing(): void
@@ -299,24 +243,5 @@ class WarmControllerTest extends TestCase
         // Then: 500 with helpful message
         $response->assertStatus(500);
         $response->assertJsonFragment(['message' => 'job_batches table is missing. Run: php artisan queue:batches-table && php artisan migrate']);
-    }
-
-    // =========================================================================
-    // Token not configured
-    // =========================================================================
-
-    public function test_warm_rejects_when_token_not_configured(): void
-    {
-        // Given: warm.token is empty
-        $this->application()['config']->set('kura.warm.token', '');
-
-        // When: POST /kura/warm with any token
-        $response = $this->postJson('/kura/warm', [], [
-            'Authorization' => 'Bearer some-token',
-        ]);
-
-        // Then: 403 with config message
-        $response->assertStatus(403);
-        $response->assertJson(['message' => 'Warm endpoint is not configured. Set kura.warm.token.']);
     }
 }

@@ -529,26 +529,4 @@ class CsvLoaderTest extends TestCase
     // General
     // =========================================================================
 
-    public function test_load_is_a_generator(): void
-    {
-        // Arrange
-        $this->writeVersionsCsv([
-            ['id' => 1, 'version' => 'v1.0.0', 'activated_at' => '2024-01-01 00:00:00'],
-        ]);
-        $this->writeYaml($this->tmpDir.'/products/table.yaml', [
-            'columns' => ['id' => 'int', 'version' => 'string'],
-        ]);
-        $this->writeCsv($this->tmpDir.'/products/data.csv',
-            ['id', 'version'],
-            [[1, 'v1.0.0']],
-        );
-
-        $loader = new CsvLoader(
-            tableDirectory: $this->tmpDir.'/products',
-            resolver: $this->makeResolver('v1.0.0'),
-        );
-
-        // Act / Assert
-        $this->assertInstanceOf(\Generator::class, $loader->load());
-    }
 }
