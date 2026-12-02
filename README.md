@@ -527,7 +527,7 @@ At 100K records, indexed queries respond in under 18 ms; a non-indexed full scan
 `orderBy` on an indexed column uses a pre-sorted index walk — no PHP sort needed.
 `orderBy` on a **non-indexed** column falls back to a PHP-side sort that collects all matching records into memory first (O(N)). For large tables, declare an index on any column you frequently sort by.
 
-> Run `php benchmarks/benchmark.php` in the Docker environment to reproduce.
+> To reproduce, run `docker compose run --rm php php benchmarks/benchmark.php` (PHP 8.4 with APCu, settings from `.docker/php.ini`). The JIT + igbinary figures below come from the `php-jit` service. Add `--size=1000,10000` or `--iterations=200` to shorten the run.
 
 ### With JIT + igbinary (100K records, p95)
 

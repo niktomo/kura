@@ -527,7 +527,7 @@ return [
 `orderBy` にインデックス列を指定すると APCu に保存済みのソート済みインデックスをそのまま走査（インデックスウォーク）— PHP ソート不要。
 `orderBy` に**インデックスなし列**を指定した場合はマッチした全レコードを PHP 側で収集してからソート（O(N) メモリ）。大量データのテーブルでは、頻繁にソートするカラムにインデックスを宣言することを推奨します。
 
-> Docker 環境で `php benchmarks/benchmark.php` を実行して再現できます。
+> 再現するには `docker compose run --rm php php benchmarks/benchmark.php` を実行します（PHP 8.4 + APCu、設定は `.docker/php.ini`）。下の JIT + igbinary の数値は `php-jit` サービスで測ったものです。`--size=1000,10000` や `--iterations=200` を付けると短時間で終わります。
 
 ### JIT + igbinary 有効時（100K件・p95）
 
