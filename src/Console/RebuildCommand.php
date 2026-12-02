@@ -17,16 +17,14 @@ class RebuildCommand extends Command
 
     public function handle(KuraManager $manager): int
     {
-        /** @var string|null $version */
         $version = $this->option('reference-version');
 
-        if ($version !== null) {
+        if (is_string($version)) {
             $manager->setVersionOverride($version);
             $this->info("Using reference version: {$version}");
         }
 
-        /** @var list<string> $tables */
-        $tables = $this->argument('table');
+        $tables = array_values(array_filter((array) $this->argument('table'), is_string(...)));
 
         if ($tables === []) {
             $tables = $manager->registeredTables();

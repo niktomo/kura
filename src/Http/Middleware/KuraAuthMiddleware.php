@@ -6,23 +6,27 @@ namespace Kura\Http\Middleware;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Kura\KuraConfig;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Authenticates warm endpoint requests via Bearer token.
  *
  * Token is configured in kura.warm.token.
- * If no token is configured, all requests are denied.
+ * If no token is configured (empty or null), all requests are denied.
  */
 class KuraAuthMiddleware
 {
+    public function __construct(
+        private readonly KuraConfig $config,
+    ) {}
+
     /**
      * @param  \Closure(Request): Response  $next
      */
     public function handle(Request $request, \Closure $next): Response
     {
-        /** @var string $configuredToken */
-        $configuredToken = config('kura.warm.token', '');
+        $configuredToken = $this->config->nullableString('kura.warm.token') ?? '';
 
         if ($configuredToken === '') {
             return new JsonResponse(

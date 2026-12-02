@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Kura;
 
-use Illuminate\Config\Repository;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Kura\Console\RebuildCommand;
@@ -35,31 +36,24 @@ class KuraServiceProvider extends ServiceProvider
 
         $this->app->bind(BatchFinderInterface::class, LaravelBatchFinder::class);
 
-        $this->app->singleton(StoreInterface::class, function ($app) {
-            /** @var string $prefix */
-            $prefix = $app['config']->get('kura.prefix', 'kura');
+        $this->app->singleton(StoreInterface::class, static fn (Application $app): StoreInterface => new ApcuStore(
+            $app->make(KuraConfig::class)->string('kura.prefix', 'kura'),
+        ));
 
-            return new ApcuStore($prefix);
-        });
-
-        $this->app->singleton(VersionResolverInterface::class, function ($app) {
-            /** @var Repository $config */
-            $config = $app->make('config');
-
-            /** @var string $driver */
-            $driver = $config->get('kura.version.driver', 'database');
-            /** @var int $cacheTtl */
-            $cacheTtl = $config->get('kura.version.cache_ttl', 300);
+        $this->app->singleton(VersionResolverInterface::class, static function (Application $app): VersionResolverInterface {
+            $config = $app->make(KuraConfig::class);
+            $driver = $config->string('kura.version.driver', 'database');
+            $cacheTtl = $config->integer('kura.version.cache_ttl', 300);
 
             $inner = match ($driver) {
                 'database' => new DatabaseVersionResolver(
-                    connection: $app['db']->connection(),
-                    table: $config->get('kura.version.table', 'reference_versions'),
-                    versionColumn: $config->get('kura.version.columns.version', 'version'),
-                    startAtColumn: $config->get('kura.version.columns.activated_at', 'activated_at'),
+                    connection: $app->make(ConnectionResolverInterface::class)->connection(),
+                    table: $config->string('kura.version.table', 'reference_versions'),
+                    versionColumn: $config->string('kura.version.columns.version', 'version'),
+                    startAtColumn: $config->string('kura.version.columns.activated_at', 'activated_at'),
                 ),
                 'csv' => new CsvVersionResolver(
-                    versionsFilePath: $config->get('kura.version.csv_path', ''),
+                    versionsFilePath: $config->string('kura.version.csv_path', ''),
                 ),
                 default => throw new \InvalidArgumentException("Unknown version driver: {$driver}"),
             };
@@ -72,20 +66,15 @@ class KuraServiceProvider extends ServiceProvider
             );
         });
 
-        $this->app->singleton(KuraManager::class, function ($app) {
-            /** @var array{pks?: int, record?: int, index?: int, pks_jitter?: int} $ttl */
-            $ttl = $app['config']->get('kura.ttl', []);
-            /** @var int $lockTtl */
-            $lockTtl = $app['config']->get('kura.lock_ttl', 60);
-            /** @var array<string, array{ttl?: array{pks?: int, record?: int, index?: int, pks_jitter?: int}}> $tableConfigs */
-            $tableConfigs = $app['config']->get('kura.tables', []);
+        $this->app->singleton(KuraManager::class, function (Application $app): KuraManager {
+            $config = $app->make(KuraConfig::class);
 
             return new KuraManager(
                 store: $app->make(StoreInterface::class),
-                defaultTtl: $ttl,
-                lockTtl: $lockTtl,
-                rebuildDispatcher: $this->buildRebuildDispatcher(),
-                tableConfigs: $tableConfigs,
+                defaultTtl: $config->ttl('kura.ttl'),
+                lockTtl: $config->integer('kura.lock_ttl', 60),
+                rebuildDispatcher: $this->buildRebuildDispatcher($config),
+                tableConfigs: $config->tableTtls(),
             );
         });
     }
@@ -119,15 +108,13 @@ class KuraServiceProvider extends ServiceProvider
      */
     private function autoDiscoverCsvTables(): void
     {
-        /** @var Repository $config */
-        $config = $this->app->make('config');
+        $config = $this->app->make(KuraConfig::class);
 
-        if (! $config->get('kura.csv.auto_discover', false)) {
+        if (! $config->boolean('kura.csv.auto_discover', false)) {
             return;
         }
 
-        /** @var string $basePath */
-        $basePath = $config->get('kura.csv.base_path', '');
+        $basePath = $config->string('kura.csv.base_path', '');
 
         if ($basePath === '' || ! is_dir($basePath)) {
             return;
@@ -136,8 +123,7 @@ class KuraServiceProvider extends ServiceProvider
         $resolver = $this->app->make(VersionResolverInterface::class);
 
         $manager = $this->app->make(KuraManager::class);
-        /** @var array<string, array{primary_key?: string}> $tableOverrides */
-        $tableOverrides = $config->get('kura.tables', []);
+        $primaryKeys = $config->primaryKeyOverrides();
 
         $entries = scandir($basePath);
         if ($entries === false) {
@@ -156,7 +142,7 @@ class KuraServiceProvider extends ServiceProvider
             }
 
             // Use config override if present; otherwise let the Loader derive it from table.yaml
-            $primaryKey = $tableOverrides[$entry]['primary_key'] ?? null;
+            $primaryKey = $primaryKeys[$entry] ?? null;
 
             $manager->register(
                 $entry,
@@ -197,21 +183,15 @@ class KuraServiceProvider extends ServiceProvider
 
     private function registerWarmRoute(): void
     {
-        /** @var Repository $config */
-        $config = $this->app->make('config');
+        $config = $this->app->make(KuraConfig::class);
 
-        if (! $config->get('kura.warm.enabled', false)) {
+        if (! $config->boolean('kura.warm.enabled', false)) {
             return;
         }
 
-        /** @var string $path */
-        $path = $config->get('kura.warm.path', 'kura/warm');
-
-        /** @var class-string $warmController */
-        $warmController = $config->get('kura.warm.controller', WarmController::class);
-
-        /** @var class-string $statusController */
-        $statusController = $config->get('kura.warm.status_controller', WarmStatusController::class);
+        $path = $config->string('kura.warm.path', 'kura/warm');
+        $warmController = $config->string('kura.warm.controller', WarmController::class);
+        $statusController = $config->string('kura.warm.status_controller', WarmStatusController::class);
 
         Route::post($path, $warmController)
             ->middleware(KuraAuthMiddleware::class)
@@ -231,37 +211,23 @@ class KuraServiceProvider extends ServiceProvider
      *
      * @return (\Closure(CacheRepository): void)|null
      */
-    private function buildRebuildDispatcher(): ?\Closure
+    private function buildRebuildDispatcher(KuraConfig $config): ?\Closure
     {
-        /** @var Repository $config */
-        $config = $this->app->make('config');
-
-        /** @var string $strategy */
-        $strategy = $config->get('kura.rebuild.strategy', 'sync');
+        $strategy = $config->string('kura.rebuild.strategy', 'sync');
 
         if ($strategy === 'callback') {
-            /** @var callable(CacheRepository): void|null $callback */
-            $callback = $config->get('kura.rebuild.callback');
-
-            if ($callback === null) {
-                throw new \InvalidArgumentException(
-                    "kura.rebuild.strategy is 'callback' but kura.rebuild.callback is not set.",
-                );
-            }
-
-            return \Closure::fromCallable($callback);
+            return $config->rebuildCallback() ?? throw new \InvalidArgumentException(
+                "kura.rebuild.strategy is 'callback' but kura.rebuild.callback is not set.",
+            );
         }
 
         if ($strategy !== 'queue') {
             return null;
         }
 
-        /** @var string|null $connection */
-        $connection = $config->get('kura.rebuild.queue.connection');
-        /** @var string|null $queue */
-        $queue = $config->get('kura.rebuild.queue.queue');
-        /** @var int $retry */
-        $retry = $config->get('kura.rebuild.queue.retry', 3);
+        $connection = $config->nullableString('kura.rebuild.queue.connection');
+        $queue = $config->nullableString('kura.rebuild.queue.queue');
+        $retry = $config->integer('kura.rebuild.queue.retry', 3);
 
         return function (CacheRepository $repository) use ($connection, $queue, $retry): void {
             $job = new RebuildCacheJob($repository->table());

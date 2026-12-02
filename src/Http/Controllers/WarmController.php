@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Schema;
 use Kura\Jobs\RebuildCacheJob;
+use Kura\KuraConfig;
 use Kura\KuraManager;
 
 class WarmController
@@ -26,18 +27,21 @@ class WarmController
      * When rebuild.strategy = 'sync' or 'callback': rebuilds sequentially
      * in the same request and returns final status (200).
      */
-    public function __invoke(Request $request, KuraManager $manager): JsonResponse
+    public function __invoke(Request $request, KuraManager $manager, KuraConfig $config): JsonResponse
     {
-        /** @var string|null $version */
         $version = $request->query('version');
+        $tablesParam = $request->query('tables');
+
+        if (is_array($version) || is_array($tablesParam)) {
+            return new JsonResponse(['message' => 'The version and tables query parameters must be strings.'], 422);
+        }
+
         $version = ($version !== null && $version !== '') ? $version : null;
 
         if ($version !== null) {
             $manager->setVersionOverride($version);
         }
 
-        /** @var string|null $tablesParam */
-        $tablesParam = $request->query('tables');
         $tables = ($tablesParam !== null && $tablesParam !== '')
             ? explode(',', $tablesParam)
             : $manager->registeredTables();
@@ -46,11 +50,8 @@ class WarmController
             return new JsonResponse(['message' => 'No tables registered.', 'tables' => []], 200);
         }
 
-        /** @var string $strategy */
-        $strategy = config('kura.rebuild.strategy', 'sync');
-
-        return match ($strategy) {
-            'queue' => $this->dispatchBatch($manager, $tables, $version),
+        return match ($config->string('kura.rebuild.strategy', 'sync')) {
+            'queue' => $this->dispatchBatch($manager, $config, $tables, $version),
             default => $this->rebuildSync($manager, $tables),
         };
     }
@@ -61,7 +62,7 @@ class WarmController
      *
      * @param  list<string>  $tables
      */
-    private function dispatchBatch(KuraManager $manager, array $tables, ?string $version): JsonResponse
+    private function dispatchBatch(KuraManager $manager, KuraConfig $config, array $tables, ?string $version): JsonResponse
     {
         if (! Schema::hasTable('job_batches')) {
             return new JsonResponse([
@@ -69,10 +70,8 @@ class WarmController
             ], 500);
         }
 
-        /** @var string|null $connection */
-        $connection = config('kura.rebuild.queue.connection');
-        /** @var string|null $queue */
-        $queue = config('kura.rebuild.queue.queue');
+        $connection = $config->nullableString('kura.rebuild.queue.connection');
+        $queue = $config->nullableString('kura.rebuild.queue.queue');
 
         $jobs = array_map(
             fn (string $table) => (new RebuildCacheJob($table, $version))

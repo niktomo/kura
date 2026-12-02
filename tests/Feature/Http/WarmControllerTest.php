@@ -128,6 +128,19 @@ class WarmControllerTest extends TestCase
         $response->assertJsonCount(1, 'tables');
     }
 
+    public function test_warm_rejects_tables_given_as_an_array(): void
+    {
+        // Given: products table is registered
+        // When: tables is sent as an array (tables[]=products) instead of a comma-separated string
+        $response = $this->postJson('/kura/warm?tables[]=products', [], [
+            'Authorization' => 'Bearer test-secret-token',
+        ]);
+
+        // Then: the request is rejected instead of falling back to every table
+        $response->assertStatus(422);
+        $response->assertJson(['message' => 'The version and tables query parameters must be strings.']);
+    }
+
     public function test_warm_with_version_override(): void
     {
         // Given: products table is registered
