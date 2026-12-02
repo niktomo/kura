@@ -14,12 +14,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Laravel 11 and 12 support dropped**; `illuminate/*` is now `^13.0` (Laravel 13's own minimum is PHP 8.3). Laravel 11 is past its security-fix window — every 11.x release carries a security advisory, so Composer refuses to install it with default audit settings — and Laravel 12 is out of bug-fix support. Users on Laravel 11 / 12 should stay on `0.9.*`.
 - `CsvLoader`, `EloquentLoader`, `QueryBuilderLoader`, `CsvVersionResolver`, `DatabaseVersionResolver`, `IndexBuilder` and `IndexResolver` are now `final readonly class`. Constructors, public methods and behaviour are unchanged; dynamic properties can no longer be attached to their instances.
 
+### Fixed
+- The APCu rebuild lock is released only by the process that holds it. `acquireLock()` stores a random token and `releaseLock()` deletes the lock only while that token is still in place. Before, a rebuild that outlived `lock_ttl` deleted, when it finished, the lock another process had taken in the meantime, so a third process could start yet another rebuild. `StoreInterface` documents this contract, and the README and `config/kura.php` explain what happens when a rebuild outlives `lock_ttl`.
+
 ### Changed
+- Every PHP file — `src/`, `tests/`, `config/`, the publishable `stubs/` and `examples/` — declares `strict_types=1`. The test suite and PHPStan pass unchanged, so no internal call relied on scalar coercion.
+- Pint now enforces `declare_strict_types` (it was explicitly disabled), so a file without the declaration fails `pint --test` in CI and `pint` adds it.
 - Methods that implement an interface or override a parent method carry `#[\Override]`. PHPStan's `checkMissingOverrideMethodAttribute` is enabled so a missing attribute fails CI.
 - PHPStan no longer pins `phpVersion: 80400`; it now reads the minimum version from `composer.json`, so syntax newer than the lowest supported PHP is reported.
 - Modernised idioms: `??=`, first-class callables (`strval(...)`), `static fn` arrow functions, and `CacheProcessor::$rebuildDispatcher` is now `readonly`.
-- CI matrix is now PHP 8.3 / 8.4 / 8.5 on Laravel 13 (Laravel 11 / 12 jobs removed); `orchestra/testbench` `^11.0`, `phpunit/phpunit` `^12.0`, `actions/checkout@v5`.
+- CI matrix is now PHP 8.3 / 8.4 / 8.5 on Laravel 13 (Laravel 11 / 12 jobs removed); `orchestra/testbench` `^11.0`, `phpunit/phpunit` `^12.5|^13.0` (PHPUnit 13 needs PHP 8.4.1+, so the PHP 8.3 job runs PHPUnit 12.5), `actions/checkout@v5`.
 - README (en/ja): requirements and badge updated to PHP 8.3+.
+- Tests: `tests/Store/ApcuStoreTest` exercises `ApcuStore` against real APCu (skipped when the extension is unavailable).
+
+## [0.9.1] - 2026-03-29
+
+### Changed
+- `.gitattributes` excludes more development-only files from the distributed archive.
+- Docs: added the v1.0 roadmap (`docs/todo-v1.0.md`), covering Octane support and version-resolver fixes.
+
+## [0.9.0] - 2026-03-24
+
+### Changed (BREAKING)
+- Package renamed from `tomonori/kura` to **`niktomo/kura`**.
+- Table definitions: `defines.csv` + `indexes.csv` are replaced by a single **`table.yaml`** declaring `primary_key`, `columns` and `indexes` (adds `symfony/yaml` `^6.0|^7.0`). `LoaderInterface` gains `primaryKey(): string`, so custom loaders must implement it.
+- "ids" renamed to "pks" everywhere: APCu key suffix `:ids` → `:pks`; `StoreInterface::getIds()/putIds()` → `getPks()/putPks()`; `CacheRepository::ids()` → `pks()`; config `ttl.ids` → `ttl.pks` and `ttl.ids_jitter` → `ttl.pks_jitter`.
+- Version resolution redesigned: version loaders implement `VersionsLoaderInterface` and return every row; `CachedVersionResolver` caches all rows in APCu and picks the active version with a PSR-20 clock at query time, caching the result for the rest of the request.
+
+### Added
+- Laravel 13 support, and PHP 8.2 / Laravel 11 support: requirements are PHP `^8.2` and `illuminate/*` `^11.0|^12.0|^13.0`.
+- `rebuild.strategy = 'callback'` (previously undocumented and silently ignored); resolving the dispatcher throws `InvalidArgumentException` when no callable is configured.
+- `Psr\Clock\ClockInterface` support with `SystemClock`, which uses `LARAVEL_START` as the request time when it is defined.
+- `KuraManager::register()` accepts an optional `$primaryKey`, falling back to `$loader->primaryKey()`.
+- `KuraManager::resetForRequest()`; when Laravel Octane is installed, its `RequestReceived` event resets per-request state. Octane is not yet officially supported.
+
+### Changed
+- `where` conditions are compiled into one closure per query (`WhereCompiler`); at 100K records this is 14–25% faster than evaluating each condition per record.
+- Nested `where(Closure)` groups are resolved through indexes when every inner condition is indexed (`whereNot(Closure)` still scans).
+- Docs: data-lifecycle constraints for deletions and schema changes, JIT + igbinary benchmark results and setup.
 
 ## [0.1.0] - 2026-03-20
 
