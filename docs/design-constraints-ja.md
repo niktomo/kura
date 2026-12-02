@@ -79,20 +79,20 @@ $this->app->bind(VersionResolverInterface::class, MyVersionResolver::class);
 
 ### 3. Rebuild のディスパッチ — `strategy: callback`
 
-Horizon の優先キューやマルチテナントのディスパッチなど、独自のルーティングが必要な場合:
+テレメトリや間引きなど、rebuild の前後に独自の処理が必要な場合:
 
 ```php
 // config/kura.php
 'rebuild' => [
     'strategy' => 'callback',
     'callback' => static function (\Kura\CacheRepository $repository): void {
-        dispatch(new \App\Jobs\RebuildReferenceJob($repository->table()))
-            ->onQueue('high');
+        \Illuminate\Support\Facades\Log::info('kura cache miss', ['table' => $repository->table()]);
+        \Illuminate\Support\defer(fn () => app(\Kura\KuraManager::class)->rebuild($repository->table()));
     },
 ],
 ```
 
-クロージャーはキャッシュミスを検出したリクエスト内で同期的に呼ばれます。処理は素早く完了させてください（dispatch だけして、実処理はジョブ内で行う）。
+クロージャーはキャッシュミスを検出したリクエスト内で同期的に呼ばれます。処理は素早く完了させてください。キャッシュはこのプロセスで作ってください。キューワーカーは別の APCu を持っていて、Web サーバーからは見えません。
 
 ### 4. テーブル単位の TTL — `config tables`
 
@@ -130,7 +130,7 @@ rebuild がトリガーされると、Kura は常にテーブル全件をロー�
 
 ### Self-Healing は常に有効
 
-クエリ時に `pks` がなければ、Kura は自動的に rebuild をトリガーします。これを無効化する手段はありません。デプロイ中に rebuild を防ぎたい場合は、トラフィックを受ける前に `kura:rebuild` Artisan コマンドで事前ウォームアップしてください。
+クエリ時に `pks` がなければ、Kura は自動的に rebuild をトリガーします。これを無効化する手段はありません。デプロイ中に rebuild を防ぎたい場合は、トラフィックを受ける前に、各 Web サーバーで `kura:rebuild` Artisan コマンドを実行して事前ウォームアップしてください。CLI のプロセスの APCu は Web サーバーのものではないので、このコマンドは warm エンドポイントを通して Web サーバーに rebuild を頼みます。
 
 ### インデックス種別: unique / non-unique / composite
 
@@ -164,7 +164,7 @@ v3.0.0  データソースからレコードを物理削除する
 
 1. トラフィックを止める（またはフィーチャーフラグでテーブルを隠す）
 2. データソースにスキーマ変更を適用する
-3. バージョンを上げて `php artisan kura:rebuild` を実行する
+3. バージョンを上げて、各 Web サーバーで `php artisan kura:rebuild` を実行する
 4. トラフィックを再開する
 
 スキーマ変更にローリングアップグレードの手段はありません。ローリングアップグレードが安全なのは、データのみの変更（行追加・値更新・カラム変更なし）のバージョン切り替えに限られます。

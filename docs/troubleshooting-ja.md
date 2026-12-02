@@ -32,7 +32,7 @@ extension=apcu.so
 
 **2. CLI で APCu が無効（`apc.enable_cli=0`）**
 
-APCu はデフォルトで CLI 無効です。artisan コマンド（`kura:rebuild`）やテストに影響します。
+APCu はデフォルトで CLI 無効です。テストなど、CLI から APCu を使うコードに影響します。`kura:rebuild` は Web サーバーに rebuild を頼むので、この設定は要りません。
 
 ```ini
 ; php.ini または専用 ini ファイル（例: /etc/php/8.x/cli/conf.d/20-apcu.ini）
@@ -76,23 +76,21 @@ php -r "print_r(apcu_sma_info());"
 
 ## データを変更してもキャッシュが更新されない
 
-Kura はデータ変更を自動検知しません。手動で rebuild をトリガーする必要があります：
+Kura はデータ変更を自動検知しません。各 Web サーバーで rebuild をトリガーしてください：
 
 ```bash
 # 全テーブルを再構築
 php artisan kura:rebuild
 
 # 特定テーブルのみ
-php artisan kura:rebuild --table=products
+php artisan kura:rebuild products
 ```
 
-HTTP warm エンドポイントを設定している場合：
+このコマンドは warm エンドポイントを通して Web サーバーに rebuild を頼むので、エンドポイントを有効にしておく必要があります（[キャッシュウォーミング](../README-ja.md#キャッシュウォーミング)を参照）。エンドポイントを直接呼ぶこともできます：
 
 ```bash
-curl -X POST https://your-app.com/kura/warm \
-  -H "Authorization: Bearer YOUR_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"strategy":"queue"}'
+curl -X POST http://127.0.0.1/kura/warm \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 ---
@@ -103,7 +101,7 @@ APCu は共有メモリに保存され、**再起動後は消えます**。こ�
 
 Kura の Self-Healing が自動対応します：再起動後の最初のクエリで `ids` キーの欠損を検知し、Loader から自動再構築します。手動対応は不要です。
 
-起動時にプリウォームしたい場合は、デプロイスクリプトやスーパーバイザーのフックから `kura:rebuild` を呼び出してください。
+再起動やデプロイの後にプリウォームしたい場合は、デプロイスクリプトからそのサーバーで `kura:rebuild` を実行してください。warm エンドポイントを通して Web サーバーに rebuild を頼みます。
 
 ---
 
@@ -166,14 +164,16 @@ APCu はプロセス・サーバーごとに独立しています。サーバー
 
 **推奨対応：**
 
-- データ変更後に **全サーバー** で `kura:rebuild`（または `POST /kura/warm`）を実行する
-- 共有キューを使って `strategy=queue` で全サーバーに一斉ディスパッチする
+- データ変更後に **全サーバー** で `kura:rebuild` を実行する。コマンドは同じマシンの Web サーバー（`http://127.0.0.1`、または `KURA_WARM_URL`）を呼ぶ。`KURA_WARM_URL` にロードバランサーを指定しない。ロードバランサー越しのリクエストは、届いた 1 台だけを温める
+- 問い合わせから始まる rebuild（`sync`・`after_response`）は、キャッシュがなかったサーバーの APCu に入るので、各サーバーが自分で直る
 
 ---
 
 ## Docker / php-fpm：`apc.enable_cli=1` を設定してもキャッシュが空
 
 CLI と php-fpm は**別プロセス**です。`apc.enable_cli=1` は CLI のみに効きます。Web ワーカーには別の ini が必要です。
+
+APCu のメモリも別です。artisan コマンドやキューワーカーが作ったキャッシュは、そのプロセス自身の APCu に入るだけで、php-fpm からは見えません。`kura:rebuild` が warm エンドポイントを通して Web サーバーに頼むのはこのためです。
 
 FPM の設定にも APCu を追加してください：
 

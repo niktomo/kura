@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace Kura\Tests\Feature\Http;
 
-use Illuminate\Bus\PendingBatch;
 use Illuminate\Foundation\Application;
-use Illuminate\Support\Facades\Bus;
-use Illuminate\Support\Facades\Schema;
-use Kura\Jobs\RebuildCacheJob;
 use Kura\KuraManager;
 use Kura\KuraServiceProvider;
 use Kura\Store\ArrayStore;
@@ -193,65 +189,30 @@ class WarmControllerTest extends TestCase
     }
 
     // =========================================================================
-    // Queue strategy — Bus::batch() dispatch
+    // Published controllers (vendor:publish --tag=kura-controllers)
     // =========================================================================
 
-    #[Test]
-    public function queue_strategy_dispatches_one_configured_job_per_registered_table(): void
+    protected function usePublishedControllers(Application $app): void
     {
-        // Given: strategy = queue、接続とキュー名を設定、テーブルは products と categories
-        Bus::fake();
-        Schema::shouldReceive('hasTable')->with('job_batches')->andReturn(true);
-        $this->application()['config']->set('kura.rebuild.strategy', 'queue');
-        $this->application()['config']->set('kura.rebuild.queue.connection', 'redis');
-        $this->application()['config']->set('kura.rebuild.queue.queue', 'kura-jobs');
-        $this->application()->make(KuraManager::class)->register('categories', new InMemoryLoader(
-            records: [['id' => 1, 'name' => 'Electronics']],
-            columns: ['id' => 'int', 'name' => 'string'],
-        ));
-
-        // When: POST /kura/warm?version=v2.0.0
-        $response = $this->postJson('/kura/warm?version=v2.0.0', [], [
-            'Authorization' => 'Bearer test-secret-token',
-        ]);
-
-        // Then: 202 で batch_id を返し、テーブルごとに設定どおりのジョブが 1 つずつ投入される
-        $response->assertStatus(202);
-        $response->assertJsonStructure(['message', 'batch_id', 'tables']);
-        $response->assertJsonPath('tables.products.status', 'dispatched');
-        Bus::assertBatched(static function (PendingBatch $batch): bool {
-            $tables = [];
-            foreach ($batch->jobs as $job) {
-                if (! $job instanceof RebuildCacheJob || $job->connection !== 'redis' || $job->queue !== 'kura-jobs' || $job->version !== 'v2.0.0') {
-                    return false;
-                }
-                $tables[] = $job->table;
-            }
-            sort($tables);
-
-            return $tables === ['categories', 'products'];
-        });
+        // vendor:publish --tag=kura-controllers copies this stub into app/Http/Controllers/Kura.
+        // The route checks the controller class when it is registered, so load them before boot.
+        require_once __DIR__.'/../../../stubs/WarmController.php';
+        $app['config']->set('kura.warm.controller', 'App\\Http\\Controllers\\Kura\\WarmController');
     }
 
     #[Test]
-    public function warm_returns_500_when_job_batches_table_is_missing(): void
+    #[DefineEnvironment('usePublishedControllers')]
+    public function the_published_warm_controller_serves_the_warm_endpoint(): void
     {
-        // Given: strategy = queue but job_batches table does not exist
-        Bus::fake();
-        $this->application()['config']->set('kura.rebuild.strategy', 'queue');
+        // Given: アプリに公開したコントローラー（stubs/）を、設定で指定している
 
-        // Simulate missing job_batches table via Schema mock
-        Schema::shouldReceive('hasTable')
-            ->with('job_batches')
-            ->andReturn(false);
-
-        // When: POST /kura/warm
+        // When
         $response = $this->postJson('/kura/warm', [], [
             'Authorization' => 'Bearer test-secret-token',
         ]);
 
-        // Then: 500 with helpful message
-        $response->assertStatus(500);
-        $response->assertJsonFragment(['message' => 'job_batches table is missing. Run: php artisan queue:batches-table && php artisan migrate']);
+        // Then: 公開したコントローラーを通って、パッケージの処理でキャッシュが作られる
+        $response->assertStatus(200);
+        $response->assertJsonPath('tables.products.status', 'ok');
     }
 }

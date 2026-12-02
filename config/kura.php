@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Kura\Http\Controllers\WarmController;
-use Kura\Http\Controllers\WarmStatusController;
 
 return [
     /*
@@ -38,28 +37,25 @@ return [
     'lock_ttl' => 60,
 
     /*
-     * Rebuild strategy.
+     * Rebuild strategy: what happens when a query finds no cache for a table.
+     * The query itself is answered from the Loader either way.
      *
-     * 'sync'     — synchronous rebuild in the current request (no queue needed)
-     * 'queue'    — async rebuild via Laravel queue job (RebuildCacheJob)
-     * 'callback' — custom callable; must set 'callback' below
+     * APCu belongs to each web server's processes. The cache must be built in the process that
+     * will read it: a queue worker, an artisan command or another server has its own APCu.
+     *
+     * 'sync'           — rebuild in the current request, before the response
+     * 'after_response' — rebuild in the same process after the response is sent, so the request
+     *                    is not kept waiting. Once per table; skipped if the cache was built in
+     *                    the meantime. Needs Laravel's InvokeDeferredCallbacks middleware (in the
+     *                    default middleware since Laravel 11).
+     * 'callback'       — custom callable; must set 'callback' below. Build the cache in this
+     *                    process, e.g. with app(\Kura\KuraManager::class)->rebuild($table).
      *
      * callback signature: callable(\Kura\CacheRepository $repository): void
-     *
-     * Example:
-     *   'strategy' => 'callback',
-     *   'callback' => static function (\Kura\CacheRepository $repository): void {
-     *       dispatch(new \App\Jobs\WarmKuraTableJob($repository->table()));
-     *   },
      */
     'rebuild' => [
         'strategy' => 'sync',
         'callback' => null,  // required when strategy = 'callback'
-        'queue' => [
-            'connection' => null,
-            'queue' => null,
-            'retry' => 3,
-        ],
     ],
 
     /*
@@ -82,21 +78,25 @@ return [
     ],
 
     /*
-     * Cache warm endpoint.
+     * Cache warm endpoint: rebuilds the cache in the web server's processes.
+     * kura:rebuild goes through it.
      *
-     * enabled:           register the POST /kura/warm route
-     * token:             Bearer token for authentication (required)
-     * path:              URL path (default: kura/warm)
-     * controller:        invokable controller for POST /kura/warm
-     *                    publish with: php artisan vendor:publish --tag=kura-controllers
-     * status_controller: invokable controller for GET /kura/warm/status/{batchId}
+     * enabled:    register the POST /kura/warm route
+     * token:      Bearer token for authentication (required)
+     * url:        base URL kura:rebuild calls (default: http://127.0.0.1). It must reach the web
+     *             server on the machine kura:rebuild runs on: each server has its own APCu, and a
+     *             URL through a load balancer may warm another server. Add the port if the
+     *             server listens on another one (e.g. http://127.0.0.1:8000 for Octane)
+     * path:       URL path (default: kura/warm)
+     * controller: invokable controller for POST /kura/warm
+     *             publish with: php artisan vendor:publish --tag=kura-controllers
      */
     'warm' => [
         'enabled' => false,
         'token' => env('KURA_WARM_TOKEN', ''),
+        'url' => env('KURA_WARM_URL'),
         'path' => 'kura/warm',
         'controller' => WarmController::class,
-        'status_controller' => WarmStatusController::class,
     ],
 
     /*

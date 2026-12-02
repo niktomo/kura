@@ -6,7 +6,10 @@ namespace Kura\Tests\Feature;
 
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Application;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\PendingCommand;
 use Kura\CacheRepository;
 use Kura\Contracts\PaginatorFactoryInterface;
@@ -19,8 +22,10 @@ use Kura\Store\StoreInterface;
 use Kura\Tests\Support\InMemoryLoader;
 use Kura\Tests\Support\ResolvesApplication;
 use Kura\Tests\Support\SpyPaginatorFactory;
+use Kura\Tests\Support\TtlRecordingStore;
 use Orchestra\Testbench\Attributes\DefineEnvironment;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -116,6 +121,11 @@ class KuraServiceProviderTest extends TestCase
     #[Test]
     public function rebuild_command_is_registered(): void
     {
+        // Given: warm エンドポイントが使える（kura:rebuild は Web サーバーに作り直しを頼む）
+        Http::fake(['*' => Http::response(['message' => 'All tables warmed.'])]);
+        $this->application()['config']->set('kura.warm.enabled', true);
+        $this->application()['config']->set('kura.warm.token', 'test-secret-token');
+
         // When: running kura:rebuild with no tables
         $result = $this->artisan('kura:rebuild');
         $this->assertInstanceOf(PendingCommand::class, $result, 'artisan() が PendingCommand を返すこと');
@@ -257,6 +267,116 @@ class KuraServiceProviderTest extends TestCase
 
         // Then
         $this->assertSame($this->paginators->made, $paginator, 'バインドした実装が作ったページネーターが返ること');
+    }
+
+    // -------------------------------------------------------------------------
+    // Rebuild strategy: after_response
+    // -------------------------------------------------------------------------
+
+    protected function useAfterResponseRebuildStrategy(Application $app): void
+    {
+        $app['config']->set('kura.rebuild.strategy', 'after_response');
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function responseStatuses(): iterable
+    {
+        yield 'successful response' => [200];
+        yield 'error response' => [500];
+    }
+
+    #[Test]
+    #[DefineEnvironment('useAfterResponseRebuildStrategy')]
+    #[DataProvider('responseStatuses')]
+    public function after_response_strategy_rebuilds_once_after_the_response_in_the_same_process(int $status): void
+    {
+        // Given: rebuild.strategy = after_response。items は登録済みだがキャッシュは無い。ストアは書き込みを記録する
+        $store = new TtlRecordingStore;
+        $this->application()->instance(StoreInterface::class, $store);
+        $this->application()->forgetInstance(KuraManager::class);
+        $manager = $this->application()->make(KuraManager::class);
+        $manager->register('items', new InMemoryLoader([['id' => 1, 'name' => 'A']]));
+        $builtBeforeResponse = null;
+        Route::get('/items', static function () use ($manager, $store, $status, &$builtBeforeResponse): JsonResponse {
+            $items = $manager->table('items')->get();
+            $manager->table('items')->get();
+            $builtBeforeResponse = $store->getPks('items', 'v1');
+
+            return new JsonResponse($items, $status);
+        });
+
+        // When: 1 回のリクエストの中で 2 回問い合わせる
+        $response = $this->getJson('/items');
+
+        // Then
+        $response->assertStatus($status);
+        $response->assertExactJson([['id' => 1, 'name' => 'A']]);
+        $this->assertFalse($builtBeforeResponse, 'レスポンスを返す前には作り直さず、リクエストを待たせないこと');
+        $this->assertSame([1], $store->getPks('items', 'v1'), 'レスポンスの後に、このプロセスでキャッシュが作られること（エラーのレスポンスでも）');
+        $this->assertCount(1, $store->pksTtls, '2 回問い合わせても、作り直しは 1 回だけであること');
+    }
+
+    #[Test]
+    #[DefineEnvironment('useAfterResponseRebuildStrategy')]
+    public function after_response_strategy_skips_the_rebuild_when_the_cache_was_built_during_the_request(): void
+    {
+        // Given: rebuild.strategy = after_response。items は登録済みだがキャッシュは無い
+        $store = new TtlRecordingStore;
+        $this->application()->instance(StoreInterface::class, $store);
+        $this->application()->forgetInstance(KuraManager::class);
+        $manager = $this->application()->make(KuraManager::class);
+        $manager->register('items', new InMemoryLoader([['id' => 1, 'name' => 'A']]));
+        Route::get('/items', static function () use ($manager): JsonResponse {
+            $items = $manager->table('items')->get();
+            // 他のリクエストが、このレスポンスより先にキャッシュを作り終えた
+            $manager->rebuild('items');
+
+            return new JsonResponse($items);
+        });
+
+        // When
+        $this->getJson('/items')->assertOk();
+
+        // Then
+        $this->assertCount(1, $store->pksTtls, 'キャッシュが既にあれば、レスポンスの後に作り直さないこと');
+    }
+
+    protected function useRemovedQueueRebuildStrategy(Application $app): void
+    {
+        $app['config']->set('kura.rebuild.strategy', 'queue');
+    }
+
+    #[Test]
+    #[DefineEnvironment('useRemovedQueueRebuildStrategy')]
+    public function the_removed_queue_strategy_is_rejected_with_the_strategy_to_use_instead(): void
+    {
+        // Given: 0.12.0 で削除した rebuild.strategy = queue（ワーカーの APCu は Web サーバーのものではない）
+
+        // Then: 代わりの after_response を示して失敗する
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("'after_response'");
+
+        // When
+        $this->application()->make(KuraManager::class);
+    }
+
+    protected function useUnknownRebuildStrategy(Application $app): void
+    {
+        $app['config']->set('kura.rebuild.strategy', 'later');
+    }
+
+    #[Test]
+    #[DefineEnvironment('useUnknownRebuildStrategy')]
+    public function an_unknown_rebuild_strategy_is_rejected(): void
+    {
+        // Then: 黙って sync として扱わず、使える値を示して失敗する
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('kura.rebuild.strategy');
+
+        // When
+        $this->application()->make(KuraManager::class);
     }
 
     #[Test]

@@ -286,7 +286,7 @@ De Morgan expansion is implicitly applied during closure evaluation in compilePr
 
 - Same flow as other cache losses (see Self-Healing Summary)
 - The synchronous path responds via full scan without indexes
-- Queue dispatch rebuilds entire cache (including indexes)
+- The rebuild dispatched for the table rebuilds the entire cache (including indexes)
 
 ---
 
@@ -381,7 +381,7 @@ Query execution
   │    → Normal query (uses indexes derived from Loader::indexes())
   │
   └─ No lock + ids missing
-       → Queue dispatch for full cache rebuild
+       → dispatch a full cache rebuild
        → Loader→generator → where evaluation → return
 ```
 
@@ -470,14 +470,14 @@ Query execution
   │
   ├─ ids present → normal query (index structure from Loader::indexes())
   │
-  ├─ ids missing → respond from Loader directly + Queue dispatch for full rebuild
+  ├─ ids missing → respond from Loader directly + dispatch a full rebuild
   │
   ├─ record loss (detected mid-loop; extremely rare)
-  │    → cursor(): CacheInconsistencyException + Queue dispatch
+  │    → cursor(): CacheInconsistencyException + rebuild dispatch
   │    → get(): catch exception → Loader fallback
   │
   └─ index loss (declared in Loader::indexes() but key missing from APCu)
-       → IndexInconsistencyException → get(): Loader fallback + Queue dispatch for full rebuild
+       → IndexInconsistencyException → get(): Loader fallback + dispatch a full rebuild
 ```
 
 ### cursor() and get()
@@ -485,7 +485,7 @@ Query execution
 ```
 cursor(): returns records one at a time via generator
   Normal → yield as-is (99.99%)
-  record loss → CacheInconsistencyException + Queue dispatch
+  record loss → CacheInconsistencyException + rebuild dispatch
 
 get(): returns array
   Uses cursor() internally
@@ -582,12 +582,25 @@ Server C  [PHP-FPM]  ←→  APCu (Server C only)   ← independent cache
   that finds ids missing, or via `POST /kura/warm` called against each server)
 - A version change on one server does not propagate to others — version resolution happens
   per-server per-request
-- **Recommended**: call the warm endpoint (or `artisan kura:rebuild`) on each server after deployment
+- A rebuild started by a query (`sync`, `after_response`) runs in the process that found no cache,
+  so it fills that server's APCu
+- **Recommended**: after deployment, run `artisan kura:rebuild` on each server. It calls the web
+  server on its own machine (`http://127.0.0.1`, or `KURA_WARM_URL`), never `APP_URL`, which may lead
+  through the load balancer to another server
+
+#### The CLI and queue workers have their own APCu
+
+APCu memory belongs to one PHP process tree. php-fpm (or Octane / FrankenPHP) shares it across its
+workers, but an artisan command or a queue worker is a separate process with its own APCu: a cache
+built there is never seen by the web server, and a CLI command's APCu is gone when it exits.
+So the cache has to be built by the web server: on demand (`rebuild.strategy = sync` or
+`after_response`) or through the warm endpoint, which `kura:rebuild` calls over HTTP. Kura has no
+queue strategy for this reason (it was removed in 0.12.0).
 
 #### APCu is not available in PHP CLI by default
 
 APCu in CLI is disabled by default (`apc.enable_cli=0`).
-Enable it for artisan commands (including `kura:rebuild`):
+Enable it for code that uses APCu from the CLI, such as tests (`kura:rebuild` does not need it):
 
 ```ini
 ; .docker/kura.ini or php.ini
@@ -705,7 +718,7 @@ Uses `apcu_add` to acquire a lock key, preventing multiple simultaneous rebuilds
 
 ※ `apcu_add` is used only for locking. All data writes use `apcu_store`.
 
-### Queue Job Principles
+### Rebuild Principles
 
 **"Extend TTL if exists, create if not."**
 
@@ -721,7 +734,9 @@ all keys (ids, records, indexes, composite indexes) are always re-written togeth
 ### Rebuild Strategy
 
 The rebuild dispatcher is a `Closure(CacheRepository): void` injected into `CacheProcessor`.
-When `null`, rebuild runs synchronously. The strategy is configured in `config/kura.php` and wired by `KuraServiceProvider`.
+Without one, `KuraManager` rebuilds the table synchronously with its configured TTLs. The strategy is
+configured in `config/kura.php` and wired by `KuraServiceProvider`. Every strategy must build the
+cache in the process that found it missing: that is the APCu that will read it.
 
 ---
 
@@ -740,59 +755,61 @@ get() / first() — cache miss detected
        └─ Next request hits APCu normally
 
 Latency:  first miss = Loader read time + full cache write time
-Queue:    not needed
-Use case: development, small datasets, no-queue environments
+Use case: the default; works with several web servers too (each server builds its own cache)
 ```
 
 ---
 
-#### strategy: queue ⭐ recommended for production
+#### strategy: after_response
 
 ```php
-'rebuild' => [
-    'strategy' => 'queue',
-    'queue' => [
-        'connection' => null,   // null = default connection
-        'queue'      => null,   // null = default queue
-        'retry'      => 3,
-    ],
-],
+'rebuild' => ['strategy' => 'after_response'],
 ```
 
 ```
 get() / first() — cache miss detected
   │
-  ├─ dispatch(RebuildCacheJob)  ← async, returns immediately
-  └─ Respond from Loader        ← current request is served immediately
+  ├─ defer(rebuild, name: "kura:rebuild:{table}", always: true)
+  ├─ Respond from Loader
+  │
+  └─ [after the response is sent — same process]
+       InvokeDeferredCallbacks middleware runs the deferred rebuild
+         ├─ ids present already (built by another request meanwhile) → skip
+         └─ KuraManager::rebuild(table) → flush + load → write to APCu (locked throughout)
 
-  [Background worker]
-    RebuildCacheJob::handle()
-      └─ KuraManager::rebuild($table)
-           └─ flush + load → APCu (locked throughout)
-
-  Next request → APCu hit (normal fast path)
-
-Latency:  first miss = Loader read time only (no cache write overhead)
-Queue:    Laravel Queue required (Redis, SQS, database, etc.)
-Use case: production — cache miss is transparent to the caller
+Latency:  first miss = Loader read time; nobody waits for the rebuild
+Use case: the miss must not wait for a rebuild; works with several web servers too
 ```
+
+- The rebuild runs in the web process that found no cache, so it fills that server's APCu.
+- One rebuild per table per request: deferred callbacks with the same name are kept once.
+- `always: true`: the rebuild runs after error responses too.
+- Needs Laravel's `InvokeDeferredCallbacks` middleware, which is in the default middleware since
+  Laravel 11. php-fpm sends the response first (`fastcgi_finish_request()`); Octane and FrankenPHP
+  run the callbacks after sending it. Where the response cannot be sent first, the request waits
+  for the rebuild as with `sync`.
+- In an artisan command or a queue job, Laravel runs deferred callbacks when it finishes; the cache
+  is then built in that process's own APCu, as with `sync`.
 
 ---
 
 #### strategy: callback
 
-For custom dispatch logic — Horizon priority queues, Octane tasks, custom telemetry, etc.
+For custom dispatch logic — telemetry, throttling, an Octane task, etc.
 Set `strategy` to `'callback'` and provide a callable in `config/kura.php`:
 
 ```php
 'rebuild' => [
     'strategy' => 'callback',
     'callback' => static function (\Kura\CacheRepository $repository): void {
-        // e.g. dispatch to a specific Horizon queue
-        MyCustomRebuildJob::dispatch($repository->table())->onQueue('kura-rebuild');
+        // e.g. record the miss, then rebuild after the response
+        \Illuminate\Support\Facades\Log::info('kura cache miss', ['table' => $repository->table()]);
+        \Illuminate\Support\defer(fn () => app(\Kura\KuraManager::class)->rebuild($repository->table()));
     },
 ],
 ```
+
+Build the cache in this process. A queued job runs in a worker, whose APCu is not the web server's.
 
 The callable receives the `CacheRepository` for the table that needs rebuilding.
 It must be set when `strategy` is `'callback'`; omitting it throws `InvalidArgumentException` at container resolution time.
@@ -804,38 +821,46 @@ get() / first() — cache miss detected
   └─ Respond from Loader
 
 Latency:  depends on callable implementation
-Queue:    your choice
-Use case: Horizon priority queues, Octane, custom telemetry, etc.
+Use case: telemetry, throttling, Octane tasks, etc.
 ```
 
 ---
 
 #### Comparison
 
-| strategy | Queue needed | Miss latency | When to use |
-|---|---|---|---|
-| **sync** | No | Loader + rebuild time | Dev / small scale / no queue |
-| **queue** | Yes (Laravel Queue) | Loader only | Production (recommended) |
-| **custom** (`app->extend`) | Your choice | Your choice | Custom infrastructure / Horizon |
+| strategy | Miss latency | When to use |
+|---|---|---|
+| **sync** | Loader + rebuild time | Default |
+| **after_response** | Loader only | The miss must not wait for a rebuild |
+| **callback** | Your choice | Custom logic around the rebuild |
+
+All three build the cache in the process that found it missing, so they work with several web servers.
 
 ---
 
 ## Warm Endpoint
 
-`POST /kura/warm` rebuilds the APCu cache for all registered tables (or a specified subset).
-Useful for pre-warming after a deployment before traffic arrives.
+`POST /kura/warm` rebuilds the APCu cache for all registered tables (or a specified subset) inside
+the web server — the only place where a cache the web server reads can be built. `kura:rebuild`
+calls it over HTTP (`HttpWarmClient`), on the web server of its own machine. Useful for pre-warming
+after a deployment before traffic arrives.
 
 Enable in `config/kura.php`:
 
 ```php
 'warm' => [
-    'enabled'           => true,
-    'token'             => env('KURA_WARM_TOKEN', ''),  // Bearer token (required)
-    'path'              => 'kura/warm',                  // URL path
-    'controller'        => \Kura\Http\Controllers\WarmController::class,
-    'status_controller' => \Kura\Http\Controllers\WarmStatusController::class,
+    'enabled'    => true,
+    'token'      => env('KURA_WARM_TOKEN', ''),  // Bearer token (required)
+    'url'        => env('KURA_WARM_URL'),         // base URL kura:rebuild calls (null = http://127.0.0.1)
+    'path'       => 'kura/warm',                  // URL path
+    'controller' => \Kura\Http\Controllers\WarmController::class,
 ],
 ```
+
+`warm.url` must reach the web server on the machine `kura:rebuild` runs on. Leave it unset when the
+server answers at `http://127.0.0.1`; set it for another port (`http://127.0.0.1:8000` for Octane) or
+when the server routes by host name. `APP_URL` is not used: through a load balancer it may reach, and
+warm, another server.
 
 Generate a token with:
 
@@ -845,18 +870,19 @@ php artisan kura:token --show   # display current token
 php artisan kura:token --force  # overwrite without confirmation
 ```
 
-**Customizing the controllers** — publish stubs to `app/Http/Controllers/Kura/`:
+**Customizing the controller** — publish the stub to `app/Http/Controllers/Kura/`:
 
 ```bash
 php artisan vendor:publish --tag=kura-controllers
 ```
 
-Then update the config to point to your custom classes:
+The published controller extends Kura's, so Kura still does the work and package updates reach
+it; add authorization, logging or notifications around `parent::__invoke()`. Then point the config
+to it:
 
 ```php
 'warm' => [
-    'controller'        => \App\Http\Controllers\Kura\WarmController::class,
-    'status_controller' => \App\Http\Controllers\Kura\WarmStatusController::class,
+    'controller' => \App\Http\Controllers\Kura\WarmController::class,
 ],
 ```
 
@@ -871,11 +897,10 @@ Query parameters:
   version — reference data version override (e.g. v2.0.0)
 ```
 
-### Behavior by Strategy
+### Behavior
 
-#### strategy: sync
-
-Rebuilds all tables sequentially in the same request. Returns when all are done.
+Rebuilds the tables sequentially in the web process that handles the request. Returns when all
+are done.
 
 ```
 POST /kura/warm
@@ -892,68 +917,9 @@ POST /kura/warm
          "lines":    {"status": "ok", "version": "v1.0.0"}
        }
      }
+
+  A table that fails → 500 {"message": "Some tables failed.", "tables": {"lines": {"status": "error", "message": "..."}}}
 ```
-
-#### strategy: queue ⭐ recommended for production
-
-Dispatches one `RebuildCacheJob` per table as a **Bus batch**. Returns immediately (202).
-Queue workers process tables in parallel.
-
-```
-POST /kura/warm
-  │
-  ├─ Bus::batch([StationsJob, LinesJob, ProductsJob])->dispatch()
-  └─ 202 Accepted (immediate)
-     {
-       "message": "Rebuild dispatched.",
-       "batch_id": "550e8400-e29b-41d4-a716-446655440000",
-       "tables": {
-         "stations": {"status": "dispatched", "version": "v1.0.0"},
-         "lines":    {"status": "dispatched", "version": "v1.0.0"}
-       }
-     }
-
-  [Queue Workers — parallel]
-    Worker 1: RebuildCacheJob(stations) → rebuild
-    Worker 2: RebuildCacheJob(lines)    → rebuild
-    Worker 3: RebuildCacheJob(products) → rebuild
-```
-
-### batch_id
-
-`batch_id` is a UUID auto-generated by Laravel when `Bus::batch()->dispatch()` is called.
-It is stored in the `job_batches` table.
-
-Use the status endpoint to poll progress:
-
-```
-GET /kura/warm/status/{batchId}
-Authorization: Bearer {KURA_WARM_TOKEN}
-
-Response 200:
-{
-  "batch_id": "550e8400-e29b-41d4-a716-446655440000",
-  "total":     3,
-  "pending":   1,
-  "failed":    0,
-  "finished":  false,
-  "cancelled": false
-}
-
-Response 404: {"message": "Batch not found."}
-```
-
-Internally `WarmStatusController` depends on `BatchFinderInterface` (not `Bus::findBatch()` directly),
-which makes it easy to swap in a fake implementation for tests without Mockery.
-
-**Required migration** (only when using `strategy: queue`):
-
-```bash
-php artisan queue:batches-table
-php artisan migrate
-```
-
-Without this migration, `Bus::batch()->dispatch()` will throw an error.
 
 ---
 
@@ -1005,20 +971,15 @@ return [
     'lock_ttl' => 60,  // Rebuild lock TTL (seconds). Set to 1.5–2x the expected Loader execution time
 
     'rebuild' => [
-        'strategy' => 'sync',   // 'sync' | 'queue' | 'callback'
-        'queue' => [
-            'connection' => null,  // null = default connection
-            'queue'      => null,  // null = default queue
-            'retry'      => 3,
-        ],
+        'strategy' => 'sync',   // 'sync' | 'after_response' | 'callback'
     ],
 
     'warm' => [
-        'enabled'           => false,
-        'token'             => env('KURA_WARM_TOKEN', ''),
-        'path'              => 'kura/warm',
-        'controller'        => \Kura\Http\Controllers\WarmController::class,
-        'status_controller' => \Kura\Http\Controllers\WarmStatusController::class,
+        'enabled'    => false,
+        'token'      => env('KURA_WARM_TOKEN', ''),
+        'url'        => env('KURA_WARM_URL'),
+        'path'       => 'kura/warm',
+        'controller' => \Kura\Http\Controllers\WarmController::class,
     ],
 
     'tables' => [

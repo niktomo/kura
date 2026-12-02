@@ -121,13 +121,16 @@ class KuraManager
 
     /**
      * Get or create a CacheProcessor for a table.
+     *
+     * Without a rebuild dispatcher, a query that finds no cache rebuilds the table at once,
+     * with the TTLs configured for it.
      */
     public function processor(string $table): CacheProcessor
     {
         $this->processors[$table] ??= new CacheProcessor(
             repository: $this->repository($table),
             store: $this->store,
-            rebuildDispatcher: $this->rebuildDispatcher,
+            rebuildDispatcher: $this->rebuildDispatcher ?? fn (CacheRepository $repository) => $this->rebuild($repository->table()),
         );
 
         return $this->processors[$table];

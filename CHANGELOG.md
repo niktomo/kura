@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-02
+
+APCu memory belongs to each web server's PHP processes. A queue worker, an artisan command or another server has its own APCu, so a cache built there is never seen by the web server that reads it. The cache is now always built in the web process that reads it.
+
+### Fixed
+- `rebuild.strategy = 'queue'` never filled the web server's cache: `RebuildCacheJob` rebuilt the table in the queue worker, so queries on that table kept falling back to the Loader, and every one of them queued another job. The strategy is removed (see below); use `after_response`.
+- `kura:rebuild` built the cache in its own CLI process, whose APCu is never read by the web server and is gone when the command exits. It now asks the web server on the same machine to rebuild, through the warm endpoint.
+- The rebuild started by a query on a table without cache (`sync`) ignored the configured TTLs (`kura.ttl`, per-table `ttl`, `lock_ttl`) and used the built-in defaults. It now uses them, like `kura:rebuild` and the warm endpoint.
+- Docs: `queue` was called the recommended strategy for production. Also corrected: `kura:rebuild` takes table names as arguments (not `--table=`), and the response of the warm endpoint.
+
+### Added
+- `rebuild.strategy = 'after_response'`: the request that finds no cache is answered from the Loader, and the same process rebuilds the table after the response is sent (Laravel's `defer()`). Once per table per request, skipped if the cache was built in the meantime, and also after error responses. Needs Laravel's `InvokeDeferredCallbacks` middleware, which is in the default middleware since Laravel 11.
+- `Kura\Http\Warm\WarmClientInterface` — how `kura:rebuild` reaches the web server. The default `HttpWarmClient` posts to the warm endpoint with the Bearer token, and fails with the status and body when the endpoint does not answer with success. Bind another implementation to reach the web server another way (e.g. FastCGI to php-fpm).
+- `kura.warm.url` (`KURA_WARM_URL`) — the base URL `kura:rebuild` calls; defaults to `http://127.0.0.1`, the web server on the same machine. `APP_URL` is not used: through a load balancer it may reach another server.
+
+### Removed (BREAKING)
+- `rebuild.strategy = 'queue'`, `kura.rebuild.queue`, `Kura\Jobs\RebuildCacheJob`. Setting `queue` now throws `InvalidArgumentException` when `KuraManager` is resolved, naming `after_response` as the replacement.
+- The queue mode of the warm endpoint (`202` with a `batch_id`), the status endpoint `GET /kura/warm/status/{batchId}`, `kura.warm.status_controller`, `Kura\Http\Controllers\WarmStatusController` and `Kura\Http\Batch\*`. The warm endpoint always rebuilds in the request; the `job_batches` table is no longer needed by Kura.
+
+### Changed (BREAKING)
+- `kura:rebuild` needs the warm endpoint: `kura.warm.enabled = true` and a `kura.warm.token`; otherwise it reports the missing setting and exits with 1. It no longer checks which tables are registered; the warm endpoint does, and the command prints its message. With several web servers, run it on each server. If the web server does not answer at `http://127.0.0.1` (another port, such as `http://127.0.0.1:8000` for Octane, or routing by host name), set `KURA_WARM_URL`.
+- An unknown `rebuild.strategy` throws `InvalidArgumentException` instead of behaving as `sync`.
+- `WarmController::__invoke()` takes `(Request, KuraManager)`; the `KuraConfig` argument is gone.
+- **If you published the controllers** (`vendor:publish --tag=kura-controllers`), delete `app/Http/Controllers/Kura/WarmStatusController.php`, then re-publish `WarmController` with `--force` and re-apply your changes. The new stub is a thin subclass of Kura's controller, so later fixes reach it.
+
 ## [0.11.0] - 2026-12-02
 
 ### Changed (BREAKING)
@@ -162,7 +187,8 @@ Initial release.
 - Partial AND index resolution — skips non-indexable AND conditions rather than abandoning index use entirely
 - `orderBy` double-fetch eliminated — `idsMap` passed to cursor for inline consistency check
 
-[Unreleased]: https://github.com/niktomo/kura/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/niktomo/kura/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/niktomo/kura/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/niktomo/kura/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/niktomo/kura/compare/v0.9.1...v0.10.0
 [0.9.2]: https://github.com/niktomo/kura/compare/v0.9.1...v0.9.2

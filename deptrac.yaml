@@ -10,7 +10,7 @@ deptrac:
     - name: Laravel
       collectors:
         - type: classNameRegex
-          value: '#^Kura\\(KuraServiceProvider|KuraConfig|Console\\.+|Facades\\.+|Http\\.+|Jobs\\.+|Loader\\EloquentLoader|Loader\\QueryBuilderLoader|Version\\DatabaseVersionResolver|Pagination\\LaravelPaginatorFactory)$#'
+          value: '#^Kura\\(KuraServiceProvider|KuraConfig|Console\\.+|Facades\\.+|Http\\.+|Loader\\EloquentLoader|Loader\\QueryBuilderLoader|Version\\DatabaseVersionResolver|Pagination\\LaravelPaginatorFactory)$#'
 
     - name: Engine
       collectors:
@@ -20,7 +20,7 @@ deptrac:
               value: '#^Kura\\#'
           must_not:
             - type: classNameRegex
-              value: '#^Kura\\(KuraServiceProvider|KuraConfig|Console\\.+|Facades\\.+|Http\\.+|Jobs\\.+|Loader\\EloquentLoader|Loader\\QueryBuilderLoader|Version\\DatabaseVersionResolver|Pagination\\LaravelPaginatorFactory)$#'
+              value: '#^Kura\\(KuraServiceProvider|KuraConfig|Console\\.+|Facades\\.+|Http\\.+|Loader\\EloquentLoader|Loader\\QueryBuilderLoader|Version\\DatabaseVersionResolver|Pagination\\LaravelPaginatorFactory)$#'
 
     # Laravel の具象クラス。インターフェース（Illuminate\Contracts）は含めない
     - name: Illuminate

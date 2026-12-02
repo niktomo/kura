@@ -63,7 +63,7 @@ return [
 
     // Rebuild strategy — what happens when cache is missing
     'rebuild' => [
-        'strategy' => 'sync',  // 'sync' | 'queue' (recommended for production) | 'callback'
+        'strategy' => 'sync',  // 'sync' | 'after_response' | 'callback' — see Self-Healing below
     ],
 ];
 ```
@@ -219,7 +219,7 @@ That's it — `stations` and `lines` are registered automatically. To override t
 ],
 ```
 
-> **Note:** Adding a new table directory requires restarting the PHP process (`php artisan octane:restart` for Octane, or reloading PHP-FPM). The directory scan runs once at boot. Updating data inside an existing table (data.csv) also requires running `php artisan kura:rebuild` — there is no automatic file-change detection. Self-Healing only triggers on APCu TTL expiry, not on data.csv modification.
+> **Note:** Adding a new table directory requires restarting the PHP process (`php artisan octane:restart` for Octane, or reloading PHP-FPM). The directory scan runs once at boot. Updating data inside an existing table (data.csv) also requires a rebuild (`php artisan kura:rebuild` on each web server) — there is no automatic file-change detection. Self-Healing only triggers on APCu TTL expiry, not on data.csv modification.
 
 #### Option B: Manual registration
 
@@ -250,6 +250,20 @@ public function boot(): void
 
 ### 4. Build the cache
 
+The cache lives in APCu, which belongs to each web server's PHP processes (php-fpm, Octane, FrankenPHP). It has to be built there: a CLI command, a queue worker or another server has its own APCu, which this web server never reads.
+
+- **On demand (default):** the first query for a table without cache builds it in that request (`rebuild.strategy = 'sync'`), or right after its response (`'after_response'`). Nothing else to set up.
+- **Ahead of traffic:** after a deploy, run `php artisan kura:rebuild` on each web server. The command does not build the cache itself — it asks the web server on the same machine to, through the [warm endpoint](#cache-warming), so enable that first:
+
+```php
+// config/kura.php
+'warm' => [
+    'enabled' => true,
+    'token'   => env('KURA_WARM_TOKEN', ''),  // generate with: php artisan kura:token
+    'url'     => env('KURA_WARM_URL'),        // where kura:rebuild reaches this server (default: http://127.0.0.1)
+],
+```
+
 ```bash
 # Rebuild all registered tables
 php artisan kura:rebuild
@@ -260,6 +274,8 @@ php artisan kura:rebuild stations
 # Rebuild with a specific version
 php artisan kura:rebuild --reference-version=v2.0.0
 ```
+
+With several web servers, each one has its own APCu: run the command on every server. Set `KURA_WARM_URL` if the server does not answer at `http://127.0.0.1` (another port, such as `http://127.0.0.1:8000` for Octane, or a host name the web server routes by); not to a URL through the load balancer, which may warm another server.
 
 ### 5. Query
 
@@ -298,7 +314,7 @@ $stations = Kura::table('stations')
 
 ## How it works
 
-When you call `kura:rebuild`, Kura loads data from your source (CSV or DB), stores each record in APCu, and builds search indexes. Subsequent queries read directly from shared memory — no database involved.
+When the web server builds the cache (on the first query, or when `kura:rebuild` asks it to through the warm endpoint), Kura loads data from your source (CSV or DB), stores each record in APCu, and builds search indexes. Subsequent queries read directly from shared memory — no database involved.
 
 ```
 Data Source (CSV / DB)
@@ -327,8 +343,11 @@ Query
   └─ Record loss mid-query → fallback to Loader
 ```
 
-With `rebuild.strategy = 'queue'`, the rebuild runs asynchronously — the current request gets data from the Loader directly while the cache is rebuilt in the background.
-With `rebuild.strategy = 'callback'`, you supply a custom callable (e.g. to dispatch to a Horizon priority queue). See [Cache Architecture](docs/cache-architecture.md) for details.
+The rebuild always happens in the web process that found no cache, so the cache lands in the APCu that will read it — also with several servers.
+
+With `rebuild.strategy = 'sync'` (default), the request that finds no cache rebuilds it before responding; requests arriving meanwhile are answered from the Loader.
+With `rebuild.strategy = 'after_response'`, that request is answered from the Loader and the same process rebuilds the table after the response is sent, so no request waits for a rebuild. A table is rebuilt once per request, and not at all if the cache was built in the meantime. It relies on Laravel's `InvokeDeferredCallbacks` middleware (in the default middleware since Laravel 11); where the response cannot be sent first, the request waits as with `sync`.
+With `rebuild.strategy = 'callback'`, you supply a custom callable. Build the cache in the same process (e.g. `app(\Kura\KuraManager::class)->rebuild($repository->table())`): a queue worker's APCu is not the web server's. See [Cache Architecture](docs/cache-architecture.md) for details.
 
 ---
 
@@ -377,6 +396,7 @@ Kura is intentionally narrow in scope. Two operations are central: **QueryBuilde
 | Version resolution | Bind `VersionResolverInterface` in the service container |
 | Pagination | Bind `PaginatorFactoryInterface` in the service container (default: `LaravelPaginatorFactory`) |
 | Rebuild dispatch | `strategy: callback` with a `\Closure(\Kura\CacheRepository): void` |
+| How `kura:rebuild` reaches the web server | Bind `Kura\Http\Warm\WarmClientInterface` in the service container (default: `HttpWarmClient`, which calls the warm endpoint) |
 | Per-table TTL | `tables` key in `config/kura.php` |
 
 ### Fixed by design
@@ -423,25 +443,17 @@ return [
 
     // Rebuild strategy
     'rebuild' => [
-        // 'sync'     — rebuild synchronously in the current request
-        // 'queue'    — async via Laravel queue job
-        // 'callback' — custom callable; set 'callback' below
+        // 'sync'           — rebuild in the current request, before the response
+        // 'after_response' — rebuild in the same process after the response is sent
+        // 'callback'       — custom callable; set 'callback' below
         'strategy' => 'sync',
 
-        // Required when strategy = 'callback'
-        // Example: dispatch to a Horizon priority queue
+        // Required when strategy = 'callback'. Build the cache in this process:
+        // a queue worker's APCu is not the web server's.
         // 'callback' => static function (\Kura\CacheRepository $repository): void {
-        //     dispatch(new \App\Jobs\RebuildReferenceJob($repository->table()))
-        //         ->onQueue('high');
+        //     \Illuminate\Support\defer(fn () => app(\Kura\KuraManager::class)->rebuild($repository->table()));
         // },
         'callback' => null,
-
-        // Used when strategy = 'queue'
-        'queue' => [
-            'connection' => null,   // queue connection (null = default)
-            'queue'      => null,   // queue name (null = default)
-            'retry'      => 3,      // max attempts
-        ],
     ],
 
     // Version resolution
@@ -464,11 +476,11 @@ return [
 
     // Cache warm endpoint
     'warm' => [
-        'enabled'           => false,
-        'token'             => env('KURA_WARM_TOKEN', ''),  // Bearer token (required)
-        'path'              => 'kura/warm',                 // URL path
-        'controller'        => \Kura\Http\Controllers\WarmController::class,
-        'status_controller' => \Kura\Http\Controllers\WarmStatusController::class,
+        'enabled'    => false,
+        'token'      => env('KURA_WARM_TOKEN', ''),  // Bearer token (required)
+        'url'        => env('KURA_WARM_URL'),        // base URL kura:rebuild calls (null = http://127.0.0.1)
+        'path'       => 'kura/warm',                 // URL path
+        'controller' => \Kura\Http\Controllers\WarmController::class,
     ],
 
     // CSV auto-discovery
@@ -572,7 +584,7 @@ apc.serializer = igbinary
 
 ## Cache Warming
 
-Pre-warm the APCu cache via HTTP after deployment (before traffic arrives).
+The warm endpoint rebuilds the APCu cache inside the web server, which is where the cache has to be built: a CLI command has its own APCu, which the web server never reads. `php artisan kura:rebuild` hands its rebuild to this endpoint. Run it after a deploy, before traffic arrives.
 
 ### Enable the warm endpoint
 
@@ -581,8 +593,11 @@ Pre-warm the APCu cache via HTTP after deployment (before traffic arrives).
 'warm' => [
     'enabled' => true,
     'token'   => env('KURA_WARM_TOKEN', ''),
+    'url'     => env('KURA_WARM_URL'),  // where kura:rebuild reaches this server (default: http://127.0.0.1)
 ],
 ```
+
+Each web server has its own APCu, so `kura:rebuild` calls the web server on its own machine, at `http://127.0.0.1` unless `KURA_WARM_URL` says otherwise, and you run it on every server. `APP_URL` is not used: through a load balancer it may reach, and warm, another server. Set `KURA_WARM_URL` when the server listens on another port (`http://127.0.0.1:8000` for Octane) or routes by host name (a name that resolves to this machine).
 
 ### Generate a Bearer token
 
@@ -592,30 +607,32 @@ php artisan kura:token --show   # display current token
 php artisan kura:token --force  # overwrite without confirmation
 ```
 
+### Warm from the command line
+
+```bash
+php artisan kura:rebuild                              # POST http://127.0.0.1/kura/warm
+php artisan kura:rebuild stations                     # one table
+php artisan kura:rebuild --reference-version=v2.0.0   # a specific version
+```
+
 ### Endpoints
 
-**`POST /kura/warm`** — rebuild cache for all registered tables
+**`POST /kura/warm`** — rebuild the cache for all registered tables, or for `?tables=a,b`, in the web process that answers. `?version=` picks a reference data version.
 
 ```bash
-# Synchronous (strategy=sync, default)
-curl -X POST https://your-app.com/kura/warm \
+curl -X POST "http://127.0.0.1/kura/warm?tables=stations" \
      -H "Authorization: Bearer $KURA_WARM_TOKEN"
-
-# Asynchronous via queue (strategy=queue)
-curl -X POST https://your-app.com/kura/warm \
-     -H "Authorization: Bearer $KURA_WARM_TOKEN" \
-     -H "Content-Type: application/json" \
-     -d '{"strategy": "queue"}'
-# → 202 {"batch_id": "abc123"}
+# → 200 {"message":"All tables warmed.","tables":{"stations":{"status":"ok","version":"v1.0.0"}}}
+# → 500 {"message":"Some tables failed.","tables":{"stations":{"status":"error","message":"..."}}}
 ```
 
-**`GET /kura/warm/status/{batchId}`** — check async rebuild progress
+### Customize the controllers
 
 ```bash
-curl https://your-app.com/kura/warm/status/abc123 \
-     -H "Authorization: Bearer $KURA_WARM_TOKEN"
-# → {"id":"abc123","totalJobs":3,"pendingJobs":1,"failedJobs":0,"finished":false}
+php artisan vendor:publish --tag=kura-controllers
 ```
+
+This copies `WarmController` to `app/Http/Controllers/Kura/`, as a subclass of Kura's controller: add authorization, logging or notifications there, and set `warm.controller` to it. Kura's controller still does the work, so package updates reach your endpoint.
 
 ### Testing without APCu
 

@@ -287,7 +287,7 @@ De Morgan の展開は compilePredicate() 内のクロージャ評価で暗黙�
 
 - 他のキャッシュ欠損と同じフロー（Self-Healing まとめ参照）
 - 同期パスは index なしで full scan しつつ結果を返す
-- Queue dispatch で全キャッシュ（index 含む）を再構築
+- そのテーブルに依頼した rebuild で、全キャッシュ（index 含む）を再構築
 
 ---
 
@@ -382,7 +382,7 @@ Kura は MySQL のセマンティクスに従い、NULL が含まれる比較は
   │    → 通常クエリ（Loader::indexes() から取得したインデックス構造を使用）
   │
   └─ ロックなし + pks なし
-       → Queue dispatch で全キャッシュ再構築
+       → 全キャッシュの再構築を依頼
        → Loader→generator → where 評価 → 返却
 ```
 
@@ -471,14 +471,14 @@ index あり/なしで分岐するのは resolveIds() だけ。ループと判�
   │
   ├─ pks あり → 通常クエリ（Loader::indexes() からインデックス構造を取得）
   │
-  ├─ pks なし → Loader 直撃で応答 + Queue dispatch で全再構築
+  ├─ pks なし → Loader 直撃で応答 + 全再構築を依頼
   │
   ├─ record 欠損（ループ途中で検知。極めてまれ）
-  │    → cursor(): CacheInconsistencyException + Queue dispatch
+  │    → cursor(): CacheInconsistencyException + 再構築を依頼
   │    → get(): 例外を catch → Loader フォールバック
   │
   └─ index 消失（Loader::indexes() で宣言済みだが APCu キーが欠損）
-       → IndexInconsistencyException → get(): Loader フォールバック + Queue dispatch で全再構築
+       → IndexInconsistencyException → get(): Loader フォールバック + 全再構築を依頼
 ```
 
 ### cursor() と get()
@@ -486,7 +486,7 @@ index あり/なしで分岐するのは resolveIds() だけ。ループと判�
 ```
 cursor(): generator で 1 件ずつ返す
   正常時 → そのまま yield（99.99%）
-  record 欠損 → CacheInconsistencyException + Queue dispatch
+  record 欠損 → CacheInconsistencyException + 再構築を依頼
 
 get(): 配列で返す
   内部で cursor() を使用
@@ -582,12 +582,25 @@ APCu は **PHP-FPM のプロセスプール内（または CLI プロセス内�
 - デプロイ後、各サーバーが独立してキャッシュを再構築する（pks が消えた最初のリクエストで自動
   トリガー、または各サーバーに `POST /kura/warm` を呼ぶ）
 - 1台のバージョン変更は他のサーバーに伝播しない — バージョン解決はサーバーごと・リクエストごと
-- **推奨**: デプロイ後に各サーバーで warm エンドポイント（または `artisan kura:rebuild`）を呼ぶ
+- 問い合わせから始まる rebuild（`sync`・`after_response`）は、キャッシュがないと気づいたプロセスの中で
+  行うので、そのサーバーの APCu に入る
+- **推奨**: デプロイ後に各サーバーで `artisan kura:rebuild` を実行する。コマンドは同じマシンの Web サーバー
+  （`http://127.0.0.1`、または `KURA_WARM_URL`）を呼ぶ。`APP_URL` は使わない（ロードバランサーを通って
+  別のサーバーに届くことがある）
+
+#### CLI とキューワーカーは別の APCu を持つ
+
+APCu のメモリは 1 つの PHP のプロセス群に属する。php-fpm（または Octane / FrankenPHP）はワーカー間で共有
+するが、artisan コマンドやキューワーカーは別のプロセスで、自分の APCu を持つ。そこで作ったキャッシュは
+Web サーバーからは見えず、CLI のコマンドの APCu はコマンドが終わると消える。
+そのため、キャッシュは Web サーバーが作る必要がある。必要になったときに作る（`rebuild.strategy = sync` または
+`after_response`）か、warm エンドポイントを通して作らせる（`kura:rebuild` は HTTP でこれを呼ぶ）。
+この理由で Kura にはキューの戦略がない（0.12.0 で削除した）。
 
 #### APCu は PHP CLI ではデフォルト無効
 
 APCu の CLI での利用はデフォルトで無効（`apc.enable_cli=0`）。
-`kura:rebuild` などの artisan コマンドで使う場合は有効化が必要:
+テストなど、CLI から APCu を使うコードでは有効化が必要（`kura:rebuild` には不要）:
 
 ```ini
 ; .docker/kura.ini または php.ini
@@ -705,7 +718,7 @@ public function select(
 
 ※ `apcu_add` はロック用途にのみ使用。データの書き込みは `apcu_store` 統一。
 
-### Queue Job の原則
+### Rebuild の原則
 
 **「あれば TTL 延長、なければ作る」**
 
@@ -721,7 +734,9 @@ ids、record、index、cidx はすべてロック内で一緒に再書き込み�
 ### Rebuild Strategy
 
 rebuild dispatcher は `Closure(CacheRepository): void` として `CacheProcessor` に注入される。
-`null` の場合は同期実行。`config/kura.php` で設定し、`KuraServiceProvider` が配線する。
+指定がない場合は、`KuraManager` がそのテーブルに設定した TTL で同期実行する。`config/kura.php` で設定し、
+`KuraServiceProvider` が配線する。どの戦略でも、キャッシュはそれがないと気づいたプロセスの中で作る。
+そこが、キャッシュを読む APCu だから。
 
 ---
 
@@ -740,59 +755,60 @@ get() / first() — キャッシュミス検知
        └─ 次のリクエストから APCu から通常返却
 
 レイテンシ: 初回ミス = Loader 読み込み時間 + キャッシュ書き込み時間
-Queue:      不要
-利用シーン: 開発、小規模データ、Queue なし環境
+利用シーン: 既定。Web サーバーが複数台でも使える（各サーバーが自分のキャッシュを作る）
 ```
 
 ---
 
-#### strategy: queue ⭐ 本番推奨
+#### strategy: after_response
 
 ```php
-'rebuild' => [
-    'strategy' => 'queue',
-    'queue' => [
-        'connection' => null,   // null = デフォルト接続
-        'queue'      => null,   // null = デフォルトキュー
-        'retry'      => 3,
-    ],
-],
+'rebuild' => ['strategy' => 'after_response'],
 ```
 
 ```
 get() / first() — キャッシュミス検知
   │
-  ├─ dispatch(RebuildCacheJob)  ← 非同期、即時返却
-  └─ Loader から返却            ← 現在のリクエストはすぐに応答
+  ├─ defer(rebuild, name: "kura:rebuild:{table}", always: true)
+  ├─ Loader から返却
+  │
+  └─ [レスポンスを返したあと — 同じプロセス]
+       InvokeDeferredCallbacks ミドルウェアが defer した rebuild を実行
+         ├─ pks が既にある（その間に別のリクエストが作った）→ 何もしない
+         └─ KuraManager::rebuild(table) → フラッシュ + 全件ロード → APCu に書き込み（ロック中）
 
-  [バックグラウンドワーカー]
-    RebuildCacheJob::handle()
-      └─ KuraManager::rebuild($table)
-           └─ フラッシュ + ロード → APCu（ロック中、全体を通じて）
-
-  次のリクエスト → APCu ヒット（通常の高速パス）
-
-レイテンシ: 初回ミス = Loader 読み込み時間のみ（キャッシュ書き込みのオーバーヘッドなし）
-Queue:      Laravel Queue 必須（Redis / SQS / database 等）
-利用シーン: 本番環境 — キャッシュミスが呼び出し元に透過的
+レイテンシ: 初回ミス = Loader 読み込み時間。rebuild を待つリクエストはない
+利用シーン: ミス時に rebuild を待たせたくない。Web サーバーが複数台でも使える
 ```
+
+- rebuild は、キャッシュがないと気づいた Web プロセスの中で行うので、そのサーバーの APCu に入る。
+- 1 回のリクエストで rebuild するのはテーブルごとに 1 回だけ（同じ名前で defer した処理は 1 つにまとまる）。
+- `always: true` なので、エラーのレスポンスのあとでも rebuild する。
+- Laravel の `InvokeDeferredCallbacks` ミドルウェアが必要（Laravel 11 以降は既定のミドルウェアに入っている）。
+  php-fpm は先にレスポンスを返し（`fastcgi_finish_request()`）、Octane と FrankenPHP は送信後に実行する。
+  レスポンスを先に返せない実行環境では、`sync` と同じくリクエストが rebuild を待つ。
+- artisan コマンドやキューのジョブの中では、Laravel はそれが終わったときに defer した処理を実行する。
+  キャッシュはそのプロセス自身の APCu に作られる（`sync` と同じ）。
 
 ---
 
 #### strategy: callback
 
-Horizon 優先キュー / Octane タスク / カスタムテレメトリなど、任意のディスパッチロジックを使える。
+テレメトリ・間引き・Octane タスクなど、任意のディスパッチロジックを使える。
 `strategy` を `'callback'` に設定し、`config/kura.php` で callable を指定する。
 
 ```php
 'rebuild' => [
     'strategy' => 'callback',
     'callback' => static function (\Kura\CacheRepository $repository): void {
-        // 例: Horizon の特定キューに dispatch
-        MyCustomRebuildJob::dispatch($repository->table())->onQueue('kura-rebuild');
+        // 例: ミスを記録してから、レスポンスのあとに rebuild する
+        \Illuminate\Support\Facades\Log::info('kura cache miss', ['table' => $repository->table()]);
+        \Illuminate\Support\defer(fn () => app(\Kura\KuraManager::class)->rebuild($repository->table()));
     },
 ],
 ```
+
+キャッシュはこのプロセスで作ること。キューに積んだジョブはワーカーで動き、その APCu は Web サーバーのものではない。
 
 callable はリビルドが必要なテーブルの `CacheRepository` を受け取る。
 `strategy` が `'callback'` の場合、`callback` の設定は必須。省略するとコンテナ解決時に `InvalidArgumentException` が投げられる。
@@ -804,38 +820,45 @@ get() / first() — キャッシュミス検知
   └─ Loader から返却
 
 レイテンシ: callable の実装次第
-Queue:      任意
-利用シーン: Horizon 優先キュー / Octane / カスタムテレメトリ等
+利用シーン: テレメトリ / 間引き / Octane タスク等
 ```
 
 ---
 
 #### 比較
 
-| strategy | Queue 必要 | ミス時レイテンシ | 利用シーン |
-|---|---|---|---|
-| **sync** | 不要 | Loader + 再構築時間 | 開発 / 小規模 / Queue なし |
-| **queue** | 必要（Laravel Queue） | Loader のみ | 本番（推奨） |
-| **カスタム**（`app->extend`） | 任意 | 実装次第 | カスタムインフラ / Horizon |
+| strategy | ミス時レイテンシ | 利用シーン |
+|---|---|---|
+| **sync** | Loader + 再構築時間 | 既定 |
+| **after_response** | Loader のみ | ミス時に rebuild を待たせたくない |
+| **callback** | 実装次第 | rebuild の前後に独自の処理を入れたい |
+
+3 つとも、キャッシュがないと気づいたプロセスの中でキャッシュを作るので、Web サーバーが複数台でも使える。
 
 ---
 
 ## Warm エンドポイント
 
-`POST /kura/warm` は登録済みテーブル（または指定したテーブル）の APCu キャッシュを再構築する。
-デプロイ後にトラフィックが来る前に事前ウォームアップするのに使う。
+`POST /kura/warm` は登録済みテーブル（または指定したテーブル）の APCu キャッシュを、Web サーバーの中で
+再構築する。Web サーバーが読むキャッシュを作れるのはここだけ。`kura:rebuild` は、同じマシンの Web サーバーの
+これを HTTP で呼ぶ（`HttpWarmClient`）。デプロイ後にトラフィックが来る前に事前ウォームアップするのに使う。
 
 `config/kura.php` で有効化:
 
 ```php
 'warm' => [
-    'enabled'           => true,
-    'token'             => env('KURA_WARM_TOKEN', ''),  // Bearer トークン（必須）
-    'path'              => 'kura/warm',                  // URL パス
-    'controller'        => \Kura\Http\Controllers\WarmController::class,
-    'status_controller' => \Kura\Http\Controllers\WarmStatusController::class,
+    'enabled'    => true,
+    'token'      => env('KURA_WARM_TOKEN', ''),  // Bearer トークン（必須）
+    'url'        => env('KURA_WARM_URL'),         // kura:rebuild が呼ぶ URL（null = http://127.0.0.1）
+    'path'       => 'kura/warm',                  // URL パス
+    'controller' => \Kura\Http\Controllers\WarmController::class,
 ],
 ```
+
+`warm.url` は、`kura:rebuild` を実行するマシンの Web サーバーに届かなければならない。サーバーが
+`http://127.0.0.1` で応答するなら設定は要らない。別のポート（Octane なら `http://127.0.0.1:8000`）や、
+ホスト名で振り分けているサーバーでは設定する。`APP_URL` は使わない。ロードバランサーを通ると、別の
+サーバーに届いてそちらを温めることがあるから。
 
 トークンの生成:
 
@@ -851,12 +874,12 @@ php artisan kura:token --force  # 確認なしで上書き
 php artisan vendor:publish --tag=kura-controllers
 ```
 
-カスタムクラスを config に指定:
+コピーされるコントローラーは Kura のコントローラーを継承しているので、処理は Kura が行い、パッケージの
+更新もそのまま反映される。`parent::__invoke()` の前後に認可・ログ・通知などを足す。そのクラスを config に指定:
 
 ```php
 'warm' => [
-    'controller'        => \App\Http\Controllers\Kura\WarmController::class,
-    'status_controller' => \App\Http\Controllers\Kura\WarmStatusController::class,
+    'controller' => \App\Http\Controllers\Kura\WarmController::class,
 ],
 ```
 
@@ -871,11 +894,9 @@ Authorization: Bearer {KURA_WARM_TOKEN}
   version — バージョンオーバーライド（例: v2.0.0）
 ```
 
-### Strategy 別の挙動
+### 挙動
 
-#### strategy: sync
-
-全テーブルを同一リクエスト内で直列 rebuild。全完了後に返す。
+リクエストを処理する Web プロセスの中で、テーブルを直列に rebuild する。全完了後に返す。
 
 ```
 POST /kura/warm
@@ -892,66 +913,9 @@ POST /kura/warm
          "lines":    {"status": "ok", "version": "v1.0.0"}
        }
      }
+
+  失敗したテーブルがある → 500 {"message": "Some tables failed.", "tables": {"lines": {"status": "error", "message": "..."}}}
 ```
-
-#### strategy: queue ⭐ 本番推奨
-
-テーブルごとに `RebuildCacheJob` を **Bus batch** として dispatch。即時返却（202）。
-Queue ワーカーがテーブルを並列処理する。
-
-```
-POST /kura/warm
-  │
-  ├─ Bus::batch([StationsJob, LinesJob, ProductsJob])->dispatch()
-  └─ 202 Accepted（即時返却）
-     {
-       "message": "Rebuild dispatched.",
-       "batch_id": "550e8400-e29b-41d4-a716-446655440000",
-       "tables": {
-         "stations": {"status": "dispatched", "version": "v1.0.0"},
-         "lines":    {"status": "dispatched", "version": "v1.0.0"}
-       }
-     }
-
-  [Queue ワーカー — 並列]
-    Worker 1: RebuildCacheJob(stations) → rebuild
-    Worker 2: RebuildCacheJob(lines)    → rebuild
-    Worker 3: RebuildCacheJob(products) → rebuild
-```
-
-### batch_id について
-
-`batch_id` は `Bus::batch()->dispatch()` 時に Laravel が自動生成する UUID。
-`job_batches` テーブルに保存されており、ステータスエンドポイントで進捗を確認できる:
-
-```
-GET /kura/warm/status/{batchId}
-Authorization: Bearer {KURA_WARM_TOKEN}
-
-レスポンス 200:
-{
-  "batch_id": "550e8400-e29b-41d4-a716-446655440000",
-  "total":     3,
-  "pending":   1,
-  "failed":    0,
-  "finished":  false,
-  "cancelled": false
-}
-
-レスポンス 404: {"message": "Batch not found."}
-```
-
-`WarmStatusController` は `Bus::findBatch()` を直接使わず `BatchFinderInterface` に依存しているため、
-テスト時に Mockery なしで自作 fake に差し替えられる。
-
-**必要なマイグレーション**（`strategy: queue` を使う場合のみ）:
-
-```bash
-php artisan queue:batches-table
-php artisan migrate
-```
-
-このマイグレーションがないと `Bus::batch()->dispatch()` がエラーになる。
 
 ---
 
@@ -1003,20 +967,15 @@ return [
     'lock_ttl' => 60,  // rebuild ロックの TTL（秒）。Loader 実行時間の 1.5〜2倍を目安に設定
 
     'rebuild' => [
-        'strategy' => 'sync',   // 'sync' | 'queue' | 'callback'
-        'queue' => [
-            'connection' => null,  // null = デフォルト接続
-            'queue'      => null,  // null = デフォルトキュー
-            'retry'      => 3,
-        ],
+        'strategy' => 'sync',   // 'sync' | 'after_response' | 'callback'
     ],
 
     'warm' => [
-        'enabled'           => false,
-        'token'             => env('KURA_WARM_TOKEN', ''),
-        'path'              => 'kura/warm',
-        'controller'        => \Kura\Http\Controllers\WarmController::class,
-        'status_controller' => \Kura\Http\Controllers\WarmStatusController::class,
+        'enabled'    => false,
+        'token'      => env('KURA_WARM_TOKEN', ''),
+        'url'        => env('KURA_WARM_URL'),
+        'path'       => 'kura/warm',
+        'controller' => \Kura\Http\Controllers\WarmController::class,
     ],
 
     'tables' => [

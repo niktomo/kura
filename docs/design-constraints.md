@@ -79,20 +79,20 @@ The resolver is called once per request and its result is cached in PHP memory f
 
 ### 3. Rebuild dispatch — `strategy: callback`
 
-When you need custom rebuild routing (e.g. Horizon priority queues, multi-tenant dispatch):
+When you need custom logic around the rebuild (e.g. telemetry, throttling):
 
 ```php
 // config/kura.php
 'rebuild' => [
     'strategy' => 'callback',
     'callback' => static function (\Kura\CacheRepository $repository): void {
-        dispatch(new \App\Jobs\RebuildReferenceJob($repository->table()))
-            ->onQueue('high');
+        \Illuminate\Support\Facades\Log::info('kura cache miss', ['table' => $repository->table()]);
+        \Illuminate\Support\defer(fn () => app(\Kura\KuraManager::class)->rebuild($repository->table()));
     },
 ],
 ```
 
-The closure receives the `CacheRepository` for the affected table. It is called synchronously in the request that detected the cache miss — keep it fast (dispatch, don't process).
+The closure receives the `CacheRepository` for the affected table. It is called synchronously in the request that detected the cache miss — keep it fast. Build the cache in this process: a queue worker has its own APCu, which the web server never reads.
 
 ### 4. Per-table TTL — `config tables`
 
@@ -130,7 +130,7 @@ When a rebuild is triggered, Kura always loads and stores the entire table. Ther
 
 ### Self-healing is always active
 
-When `pks` is missing at query time, Kura automatically triggers a rebuild. This cannot be disabled. If you need to prevent a rebuild (e.g. during a deployment), use the `kura:rebuild` Artisan command to pre-warm before traffic arrives.
+When `pks` is missing at query time, Kura automatically triggers a rebuild. This cannot be disabled. If you need to prevent a rebuild (e.g. during a deployment), run the `kura:rebuild` Artisan command on each web server to pre-warm before traffic arrives. It asks the web server to rebuild through the warm endpoint, because a CLI process's APCu is not the web server's.
 
 ### Index types: unique, non-unique, composite
 
@@ -164,7 +164,7 @@ Column additions and removals are more disruptive than record changes. APCu reco
 
 1. Stop traffic (or put the table behind a feature flag)
 2. Apply the schema change to the data source
-3. Bump the version and run `php artisan kura:rebuild`
+3. Bump the version and run `php artisan kura:rebuild` on each web server
 4. Resume traffic
 
 There is no rolling upgrade path for schema changes. Rolling upgrades are safe only for data-only version bumps (new rows, updated values, no column changes).

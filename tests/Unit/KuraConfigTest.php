@@ -65,11 +65,11 @@ class KuraConfigTest extends TestCase
     public function nullable_string_returns_null_when_unset(): void
     {
         // Arrange
-        $config = $this->config(['rebuild' => ['queue' => ['connection' => 'redis']]]);
+        $config = $this->config(['warm' => ['url' => 'http://127.0.0.1:8000']]);
 
         // Act & Assert
-        $this->assertSame('redis', $config->nullableString('kura.rebuild.queue.connection'), '設定された文字列が返ること');
-        $this->assertNull($config->nullableString('kura.rebuild.queue.queue'), '未設定なら null が返ること');
+        $this->assertSame('http://127.0.0.1:8000', $config->nullableString('kura.warm.url'), '設定された文字列が返ること');
+        $this->assertNull($config->nullableString('kura.warm.token'), '未設定なら null が返ること');
     }
 
     /**
@@ -107,7 +107,7 @@ class KuraConfigTest extends TestCase
         yield 'string に配列' => ['string', ['prefix' => ['a']], 'Configuration value for key [kura.prefix] must be a string, array given.'];
         yield 'integer に数字以外の文字列' => ['integer', ['lock_ttl' => '60s'], 'Configuration value for key [kura.lock_ttl] must be an integer, string given.'];
         yield 'integer に小数' => ['integer', ['lock_ttl' => 1.5], 'Configuration value for key [kura.lock_ttl] must be an integer, float given.'];
-        yield 'nullableString に整数' => ['nullableString', ['rebuild' => ['queue' => ['connection' => 1]]], 'Configuration value for key [kura.rebuild.queue.connection] must be a string or null, int given.'];
+        yield 'nullableString に整数' => ['nullableString', ['warm' => ['url' => 1]], 'Configuration value for key [kura.warm.url] must be a string or null, int given.'];
         yield 'boolean に解釈できない文字列' => ['boolean', ['warm' => ['enabled' => 'maybe']], 'Configuration value for key [kura.warm.enabled] must be a boolean, string given.'];
     }
 
@@ -123,7 +123,7 @@ class KuraConfigTest extends TestCase
         $read = match ($method) {
             'string' => static fn () => $config->string('kura.prefix', 'kura'),
             'integer' => static fn () => $config->integer('kura.lock_ttl', 60),
-            'nullableString' => static fn () => $config->nullableString('kura.rebuild.queue.connection'),
+            'nullableString' => static fn () => $config->nullableString('kura.warm.url'),
             'boolean' => static fn () => $config->boolean('kura.warm.enabled', false),
             default => $this->fail("unknown method {$method}"),
         };
