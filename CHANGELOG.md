@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-02
+
+### Fixed
+- `composer.json` requires `laravel/framework` `^13.0`, the requirement the README states, instead of four `illuminate/*` components. Kura already needed the framework — the warm route, the HTTP client of `kura:rebuild`, the middleware that runs `after_response` rebuilds, `app_path()` / `config_path()` — but Composer let it be installed without it, and it then failed at runtime. Laravel applications are not affected.
+- Docs: the 0.12.0 docs used Laravel Octane in examples (the warm URL port, `after_response`), as if it were supported. Octane is not yet supported (see the README's Requirements); the examples no longer name it, and the `after_response` description says so.
+
 ## [0.12.0] - 2026-12-02
 
 APCu memory belongs to each web server's PHP processes. A queue worker, an artisan command or another server has its own APCu, so a cache built there is never seen by the web server that reads it. The cache is now always built in the web process that reads it.
@@ -187,7 +193,8 @@ Initial release.
 - Partial AND index resolution — skips non-indexable AND conditions rather than abandoning index use entirely
 - `orderBy` double-fetch eliminated — `idsMap` passed to cursor for inline consistency check
 
-[Unreleased]: https://github.com/niktomo/kura/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/niktomo/kura/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/niktomo/kura/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/niktomo/kura/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/niktomo/kura/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/niktomo/kura/compare/v0.9.1...v0.10.0

@@ -590,7 +590,7 @@ APCu は **PHP-FPM のプロセスプール内（または CLI プロセス内�
 
 #### CLI とキューワーカーは別の APCu を持つ
 
-APCu のメモリは 1 つの PHP のプロセス群に属する。php-fpm（または Octane / FrankenPHP）はワーカー間で共有
+APCu のメモリは 1 つの PHP のプロセス群に属する。php-fpm はワーカー間で共有
 するが、artisan コマンドやキューワーカーは別のプロセスで、自分の APCu を持つ。そこで作ったキャッシュは
 Web サーバーからは見えず、CLI のコマンドの APCu はコマンドが終わると消える。
 そのため、キャッシュは Web サーバーが作る必要がある。必要になったときに作る（`rebuild.strategy = sync` または
@@ -785,8 +785,9 @@ get() / first() — キャッシュミス検知
 - 1 回のリクエストで rebuild するのはテーブルごとに 1 回だけ（同じ名前で defer した処理は 1 つにまとまる）。
 - `always: true` なので、エラーのレスポンスのあとでも rebuild する。
 - Laravel の `InvokeDeferredCallbacks` ミドルウェアが必要（Laravel 11 以降は既定のミドルウェアに入っている）。
-  php-fpm は先にレスポンスを返し（`fastcgi_finish_request()`）、Octane と FrankenPHP は送信後に実行する。
+  php-fpm は先にレスポンスを返し（`fastcgi_finish_request()`）、そのあとで実行する。
   レスポンスを先に返せない実行環境では、`sync` と同じくリクエストが rebuild を待つ。
+  Laravel Octane はまだ正式には非対応（README の「要件」を参照）。
 - artisan コマンドやキューのジョブの中では、Laravel はそれが終わったときに defer した処理を実行する。
   キャッシュはそのプロセス自身の APCu に作られる（`sync` と同じ）。
 
@@ -794,7 +795,7 @@ get() / first() — キャッシュミス検知
 
 #### strategy: callback
 
-テレメトリ・間引き・Octane タスクなど、任意のディスパッチロジックを使える。
+テレメトリ・間引きなど、任意のディスパッチロジックを使える。
 `strategy` を `'callback'` に設定し、`config/kura.php` で callable を指定する。
 
 ```php
@@ -820,7 +821,7 @@ get() / first() — キャッシュミス検知
   └─ Loader から返却
 
 レイテンシ: callable の実装次第
-利用シーン: テレメトリ / 間引き / Octane タスク等
+利用シーン: テレメトリ / 間引き等
 ```
 
 ---
@@ -856,7 +857,7 @@ get() / first() — キャッシュミス検知
 ```
 
 `warm.url` は、`kura:rebuild` を実行するマシンの Web サーバーに届かなければならない。サーバーが
-`http://127.0.0.1` で応答するなら設定は要らない。別のポート（Octane なら `http://127.0.0.1:8000`）や、
+`http://127.0.0.1` で応答するなら設定は要らない。別のポート（例: `http://127.0.0.1:8000`）や、
 ホスト名で振り分けているサーバーでは設定する。`APP_URL` は使わない。ロードバランサーを通ると、別の
 サーバーに届いてそちらを温めることがあるから。
 
