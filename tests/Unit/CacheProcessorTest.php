@@ -9,14 +9,11 @@ use Kura\CacheRepository;
 use Kura\Exceptions\CacheInconsistencyException;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Feature: CacheProcessor orchestrates query execution
- *
- * Given query state (wheres, orders, limit, offset),
- * When executing via cursor(),
- * Then the processor should:
+ * CacheProcessor executes a query (wheres, orders, limit, offset) through cursor():
  *   - Check lock → Loader fallback
  *   - Check ids → Loader fallback + rebuild
  *   - Derive index structure from Loader → index resolution or full scan
@@ -82,13 +79,14 @@ class CacheProcessorTest extends TestCase
     // Normal operation (cache populated)
     // =========================================================================
 
-    public function test_cursor_returns_all_records_when_no_conditions(): void
+    #[Test]
+    public function cursor_returns_all_records_when_no_conditions(): void
     {
-        // Given a fully populated cache
+        // Arrange a fully populated cache
         $this->buildAndPopulateCache();
         $processor = $this->makeProcessor();
 
-        // When executing with no where conditions
+        // Act executing with no where conditions
         $results = iterator_to_array($processor->cursor(
             wheres: [],
             orders: [],
@@ -97,11 +95,12 @@ class CacheProcessorTest extends TestCase
             randomOrder: false,
         ), preserve_keys: false);
 
-        // Then all records should be returned
+        // Assert all records should be returned
         $this->assertCount(3, $results, 'Should return all 3 records from cache');
     }
 
-    public function test_cursor_applies_where_filter(): void
+    #[Test]
+    public function cursor_applies_where_filter(): void
     {
         $this->buildAndPopulateCache();
         $processor = $this->makeProcessor();
@@ -128,7 +127,8 @@ class CacheProcessorTest extends TestCase
     // Index resolution
     // =========================================================================
 
-    public function test_cursor_uses_index_when_available(): void
+    #[Test]
+    public function cursor_uses_index_when_available(): void
     {
         $this->buildAndPopulateCache();
         $processor = $this->makeProcessor();
@@ -154,13 +154,14 @@ class CacheProcessorTest extends TestCase
     // Lock → Loader fallback
     // =========================================================================
 
-    public function test_cursor_falls_back_to_loader_when_locked(): void
+    #[Test]
+    public function cursor_falls_back_to_loader_when_locked(): void
     {
-        // Given the table is locked (rebuild in progress)
+        // Arrange the table is locked (rebuild in progress)
         $this->store->acquireLock('products', 60);
         $processor = $this->makeProcessor();
 
-        // When executing a query
+        // Act executing a query
         $results = iterator_to_array($processor->cursor(
             wheres: [],
             orders: [],
@@ -169,11 +170,12 @@ class CacheProcessorTest extends TestCase
             randomOrder: false,
         ), preserve_keys: false);
 
-        // Then results should come from Loader directly
+        // Assert results should come from Loader directly
         $this->assertCount(3, $results, 'Should return all records from Loader when locked');
     }
 
-    public function test_cursor_applies_filter_on_loader_fallback(): void
+    #[Test]
+    public function cursor_applies_filter_on_loader_fallback(): void
     {
         $this->store->acquireLock('products', 60);
         $processor = $this->makeProcessor();
@@ -197,9 +199,10 @@ class CacheProcessorTest extends TestCase
     // ids missing → Loader fallback + rebuild
     // =========================================================================
 
-    public function test_cursor_falls_back_to_loader_when_ids_missing(): void
+    #[Test]
+    public function cursor_falls_back_to_loader_when_ids_missing(): void
     {
-        // Given no cache at all (ids missing)
+        // Arrange no cache at all (ids missing)
         $processor = $this->makeProcessor();
 
         $results = iterator_to_array($processor->cursor(
@@ -210,7 +213,7 @@ class CacheProcessorTest extends TestCase
             randomOrder: false,
         ), preserve_keys: false);
 
-        // Then results should come from Loader
+        // Assert results should come from Loader
         $this->assertCount(3, $results, 'Should return records from Loader when ids are missing');
 
         // And cache should be rebuilt
@@ -222,9 +225,10 @@ class CacheProcessorTest extends TestCase
     // Record inconsistency → CacheInconsistencyException
     // =========================================================================
 
-    public function test_cursor_throws_on_record_inconsistency(): void
+    #[Test]
+    public function cursor_throws_on_record_inconsistency(): void
     {
-        // Given ids claim record 1 exists, but record 1 is missing from store
+        // Arrange ids claim record 1 exists, but record 1 is missing from store
         $this->store->putPks('products', 'v1', [1, 2], 3600);
         // Only store record 2, not record 1
         $this->store->putRecord('products', 'v1', 2, $this->records[1], 3600);
@@ -247,9 +251,10 @@ class CacheProcessorTest extends TestCase
     // select() catches CacheInconsistencyException
     // =========================================================================
 
-    public function test_select_catches_inconsistency_and_falls_back_to_loader(): void
+    #[Test]
+    public function select_catches_inconsistency_and_falls_back_to_loader(): void
     {
-        // Given record inconsistency
+        // Arrange record inconsistency
         $this->store->putPks('products', 'v1', [1, 2], 3600);
         $this->store->putRecord('products', 'v1', 2, $this->records[1], 3600);
 
@@ -271,7 +276,8 @@ class CacheProcessorTest extends TestCase
     // Orders and pagination work through processor
     // =========================================================================
 
-    public function test_cursor_applies_order_and_limit(): void
+    #[Test]
+    public function cursor_applies_order_and_limit(): void
     {
         $this->buildAndPopulateCache();
         $processor = $this->makeProcessor();
@@ -316,7 +322,8 @@ class CacheProcessorTest extends TestCase
         return new CacheProcessor($repository, $this->store);
     }
 
-    public function test_orderby_on_indexed_column_returns_records_in_ascending_order(): void
+    #[Test]
+    public function orderby_on_indexed_column_returns_records_in_ascending_order(): void
     {
         // Arrange
         $processor = $this->buildCacheWithPriceIndex();
@@ -335,7 +342,8 @@ class CacheProcessorTest extends TestCase
         $this->assertSame([100, 200, 500], array_column($results, 'price'), 'Should be sorted ascending by price via index walk');
     }
 
-    public function test_orderby_on_indexed_column_returns_records_in_descending_order(): void
+    #[Test]
+    public function orderby_on_indexed_column_returns_records_in_descending_order(): void
     {
         // Arrange
         $processor = $this->buildCacheWithPriceIndex();
@@ -354,7 +362,8 @@ class CacheProcessorTest extends TestCase
         $this->assertSame([500, 200, 100], array_column($results, 'price'), 'Should be sorted descending by price via index walk');
     }
 
-    public function test_orderby_index_walk_respects_limit(): void
+    #[Test]
+    public function orderby_index_walk_respects_limit(): void
     {
         // Arrange
         $processor = $this->buildCacheWithPriceIndex();
@@ -373,7 +382,8 @@ class CacheProcessorTest extends TestCase
         $this->assertSame([100, 200], array_column($results, 'price'), 'Should return the 2 cheapest records via index walk');
     }
 
-    public function test_orderby_index_walk_respects_offset(): void
+    #[Test]
+    public function orderby_index_walk_respects_offset(): void
     {
         // Arrange
         $processor = $this->buildCacheWithPriceIndex();
@@ -392,7 +402,8 @@ class CacheProcessorTest extends TestCase
         $this->assertSame([200, 500], array_column($results, 'price'), 'Should skip 100 and return [200, 500]');
     }
 
-    public function test_orderby_index_walk_combines_with_where_on_indexed_column(): void
+    #[Test]
+    public function orderby_index_walk_combines_with_where_on_indexed_column(): void
     {
         // Arrange — only JP records (Charlie=100, Alice=500) ordered by price asc
         $processor = $this->buildCacheWithPriceIndex();
@@ -416,7 +427,8 @@ class CacheProcessorTest extends TestCase
         $this->assertSame(['Charlie', 'Alice'], array_column($results, 'name'), 'Order: Charlie (100) before Alice (500)');
     }
 
-    public function test_orderby_on_non_indexed_column_does_not_use_index_walk(): void
+    #[Test]
+    public function orderby_on_non_indexed_column_does_not_use_index_walk(): void
     {
         // Arrange — price is NOT indexed in this setup (only country is)
         $this->buildAndPopulateCache();

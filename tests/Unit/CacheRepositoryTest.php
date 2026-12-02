@@ -8,6 +8,7 @@ use Kura\CacheRepository;
 use Kura\Loader\LoaderInterface;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class CacheRepositoryTest extends TestCase
@@ -44,7 +45,8 @@ class CacheRepositoryTest extends TestCase
     // table() / primaryKey() / version()
     // -------------------------------------------------------------------------
 
-    public function test_table_returns_table_name(): void
+    #[Test]
+    public function table_returns_table_name(): void
     {
         $repo = $this->makeRepository([]);
 
@@ -55,7 +57,8 @@ class CacheRepositoryTest extends TestCase
         );
     }
 
-    public function test_primary_key_returns_configured_key(): void
+    #[Test]
+    public function primary_key_returns_configured_key(): void
     {
         $repo = $this->makeRepository([], primaryKey: 'user_id');
 
@@ -66,7 +69,8 @@ class CacheRepositoryTest extends TestCase
         );
     }
 
-    public function test_version_returns_loader_version(): void
+    #[Test]
+    public function version_returns_loader_version(): void
     {
         $repo = $this->makeRepository([], version: 'v2.0');
 
@@ -81,7 +85,8 @@ class CacheRepositoryTest extends TestCase
     // ids()
     // -------------------------------------------------------------------------
 
-    public function test_ids_returns_false_when_not_cached(): void
+    #[Test]
+    public function ids_returns_false_when_not_cached(): void
     {
         $repo = $this->makeRepository([
             ['id' => 1, 'name' => 'Alice'],
@@ -93,7 +98,8 @@ class CacheRepositoryTest extends TestCase
         );
     }
 
-    public function test_ids_returns_cached_ids_list(): void
+    #[Test]
+    public function ids_returns_cached_ids_list(): void
     {
         $this->store->putPks('users', 'v1', [1, 2, 3], 3600);
 
@@ -110,7 +116,8 @@ class CacheRepositoryTest extends TestCase
     // find()
     // -------------------------------------------------------------------------
 
-    public function test_find_returns_stored_record(): void
+    #[Test]
+    public function find_returns_stored_record(): void
     {
         $record = ['id' => 1, 'name' => 'Alice'];
         $this->store->putRecord('users', 'v1', 1, $record, 3600);
@@ -124,7 +131,8 @@ class CacheRepositoryTest extends TestCase
         );
     }
 
-    public function test_find_returns_null_for_unknown_id(): void
+    #[Test]
+    public function find_returns_null_for_unknown_id(): void
     {
         $repo = $this->makeRepository([]);
 
@@ -138,7 +146,8 @@ class CacheRepositoryTest extends TestCase
     // isLocked()
     // -------------------------------------------------------------------------
 
-    public function test_is_locked_returns_false_when_not_locked(): void
+    #[Test]
+    public function is_locked_returns_false_when_not_locked(): void
     {
         $repo = $this->makeRepository([]);
 
@@ -148,7 +157,8 @@ class CacheRepositoryTest extends TestCase
         );
     }
 
-    public function test_is_locked_returns_true_when_locked(): void
+    #[Test]
+    public function is_locked_returns_true_when_locked(): void
     {
         $this->store->acquireLock('users', 30);
         $repo = $this->makeRepository([]);
@@ -163,7 +173,8 @@ class CacheRepositoryTest extends TestCase
     // rebuild() / reload()
     // -------------------------------------------------------------------------
 
-    public function test_rebuild_stores_all_records(): void
+    #[Test]
+    public function rebuild_stores_all_records(): void
     {
         $repo = $this->makeRepository([
             ['id' => 1, 'name' => 'Alice'],
@@ -184,7 +195,8 @@ class CacheRepositoryTest extends TestCase
         );
     }
 
-    public function test_rebuild_stores_ids_as_hashmap(): void
+    #[Test]
+    public function rebuild_stores_ids_as_hashmap(): void
     {
         $repo = $this->makeRepository([
             ['id' => 1, 'name' => 'Alice'],
@@ -200,7 +212,8 @@ class CacheRepositoryTest extends TestCase
         );
     }
 
-    public function test_rebuild_flushes_stale_data_before_loading(): void
+    #[Test]
+    public function rebuild_flushes_stale_data_before_loading(): void
     {
         $this->store->putPks('users', 'v1', [99], 3600);
         $this->store->putRecord('users', 'v1', 99, ['id' => 99, 'name' => 'Stale'], 3600);
@@ -222,7 +235,8 @@ class CacheRepositoryTest extends TestCase
         );
     }
 
-    public function test_rebuild_stores_indexes(): void
+    #[Test]
+    public function rebuild_stores_indexes(): void
     {
         $repo = new CacheRepository(
             table: 'products',
@@ -263,7 +277,8 @@ class CacheRepositoryTest extends TestCase
         );
     }
 
-    public function test_rebuild_composite_index_auto_creates_single_column_indexes(): void
+    #[Test]
+    public function rebuild_composite_index_auto_creates_single_column_indexes(): void
     {
         $repo = new CacheRepository(
             table: 'products',
@@ -288,7 +303,8 @@ class CacheRepositoryTest extends TestCase
         $this->assertIsArray($categoryIndex, 'Composite index should auto-create single column index for category');
     }
 
-    public function test_rebuild_acquires_and_releases_lock(): void
+    #[Test]
+    public function rebuild_acquires_and_releases_lock(): void
     {
         $repo = $this->makeRepository([
             ['id' => 1, 'name' => 'Alice'],
@@ -315,7 +331,8 @@ class CacheRepositoryTest extends TestCase
         );
     }
 
-    public function test_rebuild_skips_when_already_locked(): void
+    #[Test]
+    public function rebuild_skips_when_already_locked(): void
     {
         $this->store->acquireLock('users', 60);
 
@@ -332,7 +349,8 @@ class CacheRepositoryTest extends TestCase
         );
     }
 
-    public function test_rebuild_releases_lock_on_loader_exception(): void
+    #[Test]
+    public function rebuild_releases_lock_on_loader_exception(): void
     {
         $failingLoader = new class implements LoaderInterface
         {
@@ -388,7 +406,8 @@ class CacheRepositoryTest extends TestCase
         );
     }
 
-    public function test_rebuild_stores_composite_index(): void
+    #[Test]
+    public function rebuild_stores_composite_index(): void
     {
         // Arrange
         $repo = new CacheRepository(
@@ -418,7 +437,8 @@ class CacheRepositoryTest extends TestCase
         $this->assertSame([3], $compositeIndex['JP|B'], 'Composite index JP|B should contain ID 3');
     }
 
-    public function test_rebuild_skips_composite_entry_when_column_is_null(): void
+    #[Test]
+    public function rebuild_skips_composite_entry_when_column_is_null(): void
     {
         // Arrange
         $repo = new CacheRepository(
@@ -445,7 +465,8 @@ class CacheRepositoryTest extends TestCase
         $this->assertCount(1, $compositeIndex, 'Only one composite key should exist');
     }
 
-    public function test_reload_delegates_to_rebuild(): void
+    #[Test]
+    public function reload_delegates_to_rebuild(): void
     {
         $repo = $this->makeRepository([
             ['id' => 1, 'name' => 'Alice'],
@@ -464,7 +485,8 @@ class CacheRepositoryTest extends TestCase
     // Empty dataset (zero records)
     // -------------------------------------------------------------------------
 
-    public function test_rebuild_with_no_records_stores_empty_ids(): void
+    #[Test]
+    public function rebuild_with_no_records_stores_empty_ids(): void
     {
         // Arrange — loader yields nothing (e.g. all rows are future-version)
         $repo = $this->makeRepository([]);
@@ -481,7 +503,8 @@ class CacheRepositoryTest extends TestCase
         );
     }
 
-    public function test_ids_distinguishes_empty_cache_from_missing_cache(): void
+    #[Test]
+    public function ids_distinguishes_empty_cache_from_missing_cache(): void
     {
         // Arrange — nothing in store yet
         $repo = $this->makeRepository([]);
@@ -511,7 +534,8 @@ class CacheRepositoryTest extends TestCase
         );
     }
 
-    public function test_rebuild_with_no_records_does_not_trigger_further_rebuild(): void
+    #[Test]
+    public function rebuild_with_no_records_does_not_trigger_further_rebuild(): void
     {
         // Arrange — empty dataset (e.g. table has only future-version rows)
         $repo = $this->makeRepository([]);

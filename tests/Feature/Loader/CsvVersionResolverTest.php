@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kura\Tests\Feature\Loader;
 
 use Kura\Loader\CsvVersionResolver;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -57,78 +58,83 @@ class CsvVersionResolverTest extends TestCase
     // loadAll
     // =========================================================================
 
-    public function test_returns_all_rows(): void
+    #[Test]
+    public function returns_all_rows(): void
     {
-        // Arrange
+        // Given
         $this->writeVersionsCsv([
             ['id' => 1, 'version' => 'v1.0.0', 'activated_at' => '2024-01-01 00:00:00'],
             ['id' => 2, 'version' => 'v1.1.0', 'activated_at' => '2024-03-01 00:00:00'],
             ['id' => 3, 'version' => 'v2.0.0', 'activated_at' => '2024-07-01 00:00:00'],
         ]);
 
-        // Act
+        // When
         $rows = $this->resolver()->loadAll();
 
-        // Assert — all rows returned regardless of activated_at
+        // Then — all rows returned regardless of activated_at
         $this->assertCount(3, $rows, 'Should return all 3 rows without filtering');
         $this->assertSame('v1.0.0', $rows[0]['version'], 'First row version should match');
         $this->assertSame('v2.0.0', $rows[2]['version'], 'Third row version should match');
     }
 
-    public function test_rows_contain_version_and_activated_at_keys(): void
+    #[Test]
+    public function rows_contain_version_and_activated_at_keys(): void
     {
-        // Arrange
+        // Given
         $this->writeVersionsCsv([
             ['id' => 1, 'version' => 'v1.0.0', 'activated_at' => '2024-01-01 00:00:00'],
         ]);
 
-        // Act
+        // When
         $rows = $this->resolver()->loadAll();
 
-        // Assert
+        // Then
         $this->assertArrayHasKey('version', $rows[0], 'Each row should have a version key');
         $this->assertArrayHasKey('activated_at', $rows[0], 'Each row should have an activated_at key');
         $this->assertSame('v1.0.0', $rows[0]['version'], 'version value should match');
         $this->assertSame('2024-01-01 00:00:00', $rows[0]['activated_at'], 'activated_at value should match');
     }
 
-    public function test_returns_empty_array_for_header_only_csv(): void
+    #[Test]
+    public function returns_empty_array_for_header_only_csv(): void
     {
-        // Arrange — header only, no data rows
+        // Given — header only, no data rows
         $this->writeVersionsCsv([]);
 
-        // Act
+        // When
         $rows = $this->resolver()->loadAll();
 
-        // Assert
+        // Then
         $this->assertSame([], $rows, 'Should return empty array when CSV has no data rows');
     }
 
-    public function test_returns_empty_array_when_file_does_not_exist(): void
+    #[Test]
+    public function returns_empty_array_when_file_does_not_exist(): void
     {
-        // Arrange — resolver pointing at non-existent file
+        // Given — resolver pointing at non-existent file
         $resolver = new CsvVersionResolver($this->tmpDir.'/nonexistent.csv');
 
-        // Act
+        // When
         $rows = $resolver->loadAll();
 
-        // Assert
+        // Then
         $this->assertSame([], $rows, 'Should return empty array when file is missing');
     }
 
-    public function test_rows_preserve_file_order(): void
+    #[Test]
+    public function rows_preserve_file_order(): void
     {
-        // Arrange — rows stored in reverse id order
+        // Given — rows stored in reverse id order
         $this->writeVersionsCsv([
             ['id' => 3, 'version' => 'v2.0.0', 'activated_at' => '2024-09-01 00:00:00'],
             ['id' => 1, 'version' => 'v1.0.0', 'activated_at' => '2024-01-01 00:00:00'],
             ['id' => 2, 'version' => 'v1.1.0', 'activated_at' => '2024-04-01 00:00:00'],
         ]);
 
-        // Act
+        // When
         $rows = $this->resolver()->loadAll();
 
-        // Assert — file order preserved, no sorting
+        // Then — file order preserved, no sorting
         $this->assertSame('v2.0.0', $rows[0]['version'], 'First row in file order');
         $this->assertSame('v1.0.0', $rows[1]['version'], 'Second row in file order');
         $this->assertSame('v1.1.0', $rows[2]['version'], 'Third row in file order');

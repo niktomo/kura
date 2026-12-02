@@ -17,6 +17,7 @@ use Kura\Tests\Support\InMemoryLoader;
 use Kura\Tests\Support\ResolvesApplication;
 use Orchestra\Testbench\Attributes\DefineEnvironment;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\Test;
 
 /**
  * Feature: Warm endpoint rebuilds APCu cache via HTTP
@@ -72,7 +73,8 @@ class WarmControllerTest extends TestCase
     // Authentication
     // =========================================================================
 
-    public function test_warm_rejects_request_without_token(): void
+    #[Test]
+    public function warm_rejects_request_without_token(): void
     {
         // Given: no Authorization header
         // When: POST /kura/warm
@@ -87,7 +89,8 @@ class WarmControllerTest extends TestCase
     // Successful warm
     // =========================================================================
 
-    public function test_warm_rebuilds_all_tables(): void
+    #[Test]
+    public function warm_rebuilds_all_tables(): void
     {
         // Given: products table is registered
         // When: POST /kura/warm with valid token
@@ -105,7 +108,8 @@ class WarmControllerTest extends TestCase
         ]);
     }
 
-    public function test_warm_rebuilds_specific_tables(): void
+    #[Test]
+    public function warm_rebuilds_specific_tables(): void
     {
         // Given: products table is registered
         // When: POST /kura/warm?tables=products
@@ -118,7 +122,8 @@ class WarmControllerTest extends TestCase
         $response->assertJsonCount(1, 'tables');
     }
 
-    public function test_warm_rejects_tables_given_as_an_array(): void
+    #[Test]
+    public function warm_rejects_tables_given_as_an_array(): void
     {
         // Given: products table is registered
         // When: tables is sent as an array (tables[]=products) instead of a comma-separated string
@@ -131,7 +136,8 @@ class WarmControllerTest extends TestCase
         $response->assertJson(['message' => 'The version and tables query parameters must be strings.']);
     }
 
-    public function test_warm_with_version_override(): void
+    #[Test]
+    public function warm_with_version_override(): void
     {
         // Given: products table is registered
         // When: POST /kura/warm?version=v2.0.0
@@ -144,7 +150,8 @@ class WarmControllerTest extends TestCase
         $response->assertJsonPath('tables.products.version', 'v2.0.0');
     }
 
-    public function test_warm_returns_empty_when_no_tables(): void
+    #[Test]
+    public function warm_returns_empty_when_no_tables(): void
     {
         // Given: no tables registered (fresh manager)
         $this->application()->singleton(KuraManager::class, fn ($app) => new KuraManager(
@@ -170,8 +177,9 @@ class WarmControllerTest extends TestCase
         $app['config']->set('kura.warm.path', 'custom/warm');
     }
 
+    #[Test]
     #[DefineEnvironment('useCustomWarmPath')]
-    public function test_warm_endpoint_is_served_at_the_configured_path(): void
+    public function warm_endpoint_is_served_at_the_configured_path(): void
     {
         // Given: kura.warm.path = custom/warm（起動前に設定）
         // When
@@ -188,7 +196,8 @@ class WarmControllerTest extends TestCase
     // Queue strategy — Bus::batch() dispatch
     // =========================================================================
 
-    public function test_queue_strategy_dispatches_one_configured_job_per_registered_table(): void
+    #[Test]
+    public function queue_strategy_dispatches_one_configured_job_per_registered_table(): void
     {
         // Given: strategy = queue、接続とキュー名を設定、テーブルは products と categories
         Bus::fake();
@@ -224,7 +233,8 @@ class WarmControllerTest extends TestCase
         });
     }
 
-    public function test_warm_returns_500_when_job_batches_table_is_missing(): void
+    #[Test]
+    public function warm_returns_500_when_job_batches_table_is_missing(): void
     {
         // Given: strategy = queue but job_batches table does not exist
         Bus::fake();

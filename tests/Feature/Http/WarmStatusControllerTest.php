@@ -11,6 +11,7 @@ use Kura\Store\ArrayStore;
 use Kura\Store\StoreInterface;
 use Kura\Tests\Support\FakeBatchFinder;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\Test;
 
 /**
  * Feature: Warm status endpoint returns batch progress
@@ -46,7 +47,8 @@ class WarmStatusControllerTest extends TestCase
     // Authentication
     // =========================================================================
 
-    public function test_status_rejects_request_without_token(): void
+    #[Test]
+    public function status_rejects_request_without_token(): void
     {
         // Given: no Authorization header
         // When: GET /kura/warm/status/some-batch-id
@@ -60,7 +62,8 @@ class WarmStatusControllerTest extends TestCase
     // Batch not found
     // =========================================================================
 
-    public function test_status_returns_404_for_unknown_batch_id(): void
+    #[Test]
+    public function status_returns_404_for_unknown_batch_id(): void
     {
         // Given: no batch registered with this ID in the finder
 
@@ -78,7 +81,8 @@ class WarmStatusControllerTest extends TestCase
     // Batch status
     // =========================================================================
 
-    public function test_status_returns_batch_progress(): void
+    #[Test]
+    public function status_returns_batch_progress(): void
     {
         // Given: a batch with 3 total jobs, 1 pending, 0 failed, not finished
         $this->batchFinder->add(new BatchSummary(
@@ -107,7 +111,8 @@ class WarmStatusControllerTest extends TestCase
         ]);
     }
 
-    public function test_status_returns_finished_true_when_batch_is_done(): void
+    #[Test]
+    public function status_returns_finished_true_when_batch_is_done(): void
     {
         // Given: a finished batch with no pending jobs
         $this->batchFinder->add(new BatchSummary(

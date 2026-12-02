@@ -7,15 +7,12 @@ namespace Kura\Tests\Unit\Index;
 use Kura\Exceptions\IndexInconsistencyException;
 use Kura\Index\IndexResolver;
 use Kura\Store\ArrayStore;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Feature: Resolve candidate IDs from index using where conditions
- *
- * Given index data stored in a Store,
- * When resolving IDs for various where conditions,
- * Then the correct candidate IDs should be returned
- * using binary search on the sorted index entries.
+ * IndexResolver returns candidate IDs for where conditions by binary search over the
+ * sorted index entries in a Store.
  */
 class IndexResolverTest extends TestCase
 {
@@ -69,19 +66,21 @@ class IndexResolverTest extends TestCase
     // Equal (=)
     // =========================================================================
 
-    public function test_resolve_equal(): void
+    #[Test]
+    public function resolve_equal(): void
     {
-        // Given index for country with JP => [1, 3, 6]
+        // Arrange index for country with JP => [1, 3, 6]
         $where = ['type' => 'basic', 'column' => 'country', 'operator' => '=', 'value' => 'JP', 'boolean' => 'and'];
         $result = $this->resolver()->resolveForWhere($where);
 
-        // Then IDs [1, 3, 6] should be returned
+        // Assert IDs [1, 3, 6] should be returned
         $this->assertNotNull($result, 'Index should resolve for equal condition');
         sort($result);
         $this->assertSame([1, 3, 6], $result, 'Equal should return IDs matching the value');
     }
 
-    public function test_resolve_equal_no_match(): void
+    #[Test]
+    public function resolve_equal_no_match(): void
     {
         $where = ['type' => 'basic', 'column' => 'country', 'operator' => '=', 'value' => 'FR', 'boolean' => 'and'];
         $result = $this->resolver()->resolveForWhere($where);
@@ -94,7 +93,8 @@ class IndexResolverTest extends TestCase
     // Greater than (>, >=)
     // =========================================================================
 
-    public function test_resolve_greater_than(): void
+    #[Test]
+    public function resolve_greater_than(): void
     {
         $where = ['type' => 'basic', 'column' => 'price', 'operator' => '>', 'value' => 500, 'boolean' => 'and'];
         $result = $this->resolver()->resolveForWhere($where);
@@ -104,7 +104,8 @@ class IndexResolverTest extends TestCase
         $this->assertSame([4, 8, 11, 14], $result, 'Greater than should return IDs for values above threshold');
     }
 
-    public function test_resolve_greater_than_or_equal(): void
+    #[Test]
+    public function resolve_greater_than_or_equal(): void
     {
         $where = ['type' => 'basic', 'column' => 'price', 'operator' => '>=', 'value' => 500, 'boolean' => 'and'];
         $result = $this->resolver()->resolveForWhere($where);
@@ -118,7 +119,8 @@ class IndexResolverTest extends TestCase
     // Less than (<, <=)
     // =========================================================================
 
-    public function test_resolve_less_than(): void
+    #[Test]
+    public function resolve_less_than(): void
     {
         $where = ['type' => 'basic', 'column' => 'price', 'operator' => '<', 'value' => 500, 'boolean' => 'and'];
         $result = $this->resolver()->resolveForWhere($where);
@@ -128,7 +130,8 @@ class IndexResolverTest extends TestCase
         $this->assertSame([1, 3, 7, 12], $result, 'Less than should return IDs for values below threshold');
     }
 
-    public function test_resolve_less_than_or_equal(): void
+    #[Test]
+    public function resolve_less_than_or_equal(): void
     {
         $where = ['type' => 'basic', 'column' => 'price', 'operator' => '<=', 'value' => 500, 'boolean' => 'and'];
         $result = $this->resolver()->resolveForWhere($where);
@@ -142,7 +145,8 @@ class IndexResolverTest extends TestCase
     // Between
     // =========================================================================
 
-    public function test_resolve_between(): void
+    #[Test]
+    public function resolve_between(): void
     {
         $where = ['type' => 'between', 'column' => 'price', 'values' => [200, 700], 'not' => false, 'boolean' => 'and'];
         $result = $this->resolver()->resolveForWhere($where);
@@ -156,7 +160,8 @@ class IndexResolverTest extends TestCase
     // Non-indexed column returns null
     // =========================================================================
 
-    public function test_resolve_non_indexed_column_returns_null(): void
+    #[Test]
+    public function resolve_non_indexed_column_returns_null(): void
     {
         $where = ['type' => 'basic', 'column' => 'name', 'operator' => '=', 'value' => 'Alice', 'boolean' => 'and'];
         $result = $this->resolver()->resolveForWhere($where);
@@ -168,7 +173,8 @@ class IndexResolverTest extends TestCase
     // Unsupported operator returns null
     // =========================================================================
 
-    public function test_resolve_unsupported_operator_returns_null(): void
+    #[Test]
+    public function resolve_unsupported_operator_returns_null(): void
     {
         // 'like' operator is not index-resolvable
         $where = ['type' => 'basic', 'column' => 'country', 'operator' => 'like', 'value' => 'J%', 'boolean' => 'and'];
@@ -181,7 +187,8 @@ class IndexResolverTest extends TestCase
     // Non-basic where type returns null (filter, nested, etc.)
     // =========================================================================
 
-    public function test_resolve_filter_type_returns_null(): void
+    #[Test]
+    public function resolve_filter_type_returns_null(): void
     {
         $where = ['type' => 'filter', 'callback' => fn ($r) => true, 'boolean' => 'and'];
         $result = $this->resolver()->resolveForWhere($where);
@@ -193,9 +200,10 @@ class IndexResolverTest extends TestCase
     // Index key missing from store → IndexInconsistencyException
     // =========================================================================
 
-    public function test_resolve_throws_when_index_declared_in_loader_but_missing_from_store(): void
+    #[Test]
+    public function resolve_throws_when_index_declared_in_loader_but_missing_from_store(): void
     {
-        // Given: resolver declares 'status' as indexed, but the APCu key does not exist
+        // Arrange: resolver declares 'status' as indexed, but the APCu key does not exist
         $resolver = new IndexResolver(
             $this->store,
             'products',
@@ -206,7 +214,7 @@ class IndexResolverTest extends TestCase
 
         $where = ['type' => 'basic', 'column' => 'status', 'operator' => '=', 'value' => 'active', 'boolean' => 'and'];
 
-        // Then: IndexInconsistencyException is thrown (APCu eviction detected)
+        // Assert: IndexInconsistencyException is thrown (APCu eviction detected)
         $this->expectException(IndexInconsistencyException::class);
         $resolver->resolveForWhere($where);
     }
@@ -215,7 +223,8 @@ class IndexResolverTest extends TestCase
     // Intersection (AND of multiple indexed conditions)
     // =========================================================================
 
-    public function test_intersect_combines_multiple_results(): void
+    #[Test]
+    public function intersect_combines_multiple_results(): void
     {
         $wheres = [
             ['type' => 'basic', 'column' => 'country', 'operator' => '=', 'value' => 'JP', 'boolean' => 'and'],
@@ -231,7 +240,8 @@ class IndexResolverTest extends TestCase
         $this->assertSame([1, 6], $result, 'AND intersection should return IDs present in both index results');
     }
 
-    public function test_resolve_ids_uses_partial_index_when_some_and_conditions_not_indexed(): void
+    #[Test]
+    public function resolve_ids_uses_partial_index_when_some_and_conditions_not_indexed(): void
     {
         $wheres = [
             ['type' => 'basic', 'column' => 'country', 'operator' => '=', 'value' => 'JP', 'boolean' => 'and'],
@@ -247,7 +257,8 @@ class IndexResolverTest extends TestCase
         $this->assertSame([1, 3, 6], $result, 'Should return candidates narrowed by the indexed condition');
     }
 
-    public function test_resolve_ids_returns_null_when_no_and_condition_is_indexed(): void
+    #[Test]
+    public function resolve_ids_returns_null_when_no_and_condition_is_indexed(): void
     {
         $wheres = [
             ['type' => 'basic', 'column' => 'name', 'operator' => '=', 'value' => 'Alice', 'boolean' => 'and'],
@@ -260,7 +271,8 @@ class IndexResolverTest extends TestCase
         $this->assertNull($result, 'Should return null when no AND condition can use an index');
     }
 
-    public function test_resolve_ids_returns_null_when_or_condition_is_not_indexed(): void
+    #[Test]
+    public function resolve_ids_returns_null_when_or_condition_is_not_indexed(): void
     {
         $wheres = [
             ['type' => 'basic', 'column' => 'country', 'operator' => '=', 'value' => 'JP', 'boolean' => 'and'],
@@ -277,7 +289,8 @@ class IndexResolverTest extends TestCase
     // IN condition
     // =========================================================================
 
-    public function test_resolve_in_condition(): void
+    #[Test]
+    public function resolve_in_condition(): void
     {
         $where = [
             'type' => 'in',
@@ -298,7 +311,8 @@ class IndexResolverTest extends TestCase
     // OR union
     // =========================================================================
 
-    public function test_resolve_or_union(): void
+    #[Test]
+    public function resolve_or_union(): void
     {
         $wheres = [
             ['type' => 'basic', 'column' => 'country', 'operator' => '=', 'value' => 'DE', 'boolean' => 'and'],
@@ -313,7 +327,8 @@ class IndexResolverTest extends TestCase
         $this->assertSame([1, 3, 4, 6], $result, 'OR should return union of index results');
     }
 
-    public function test_resolve_and_then_or(): void
+    #[Test]
+    public function resolve_and_then_or(): void
     {
         // country=JP AND price>=500 OR country=DE
         // (JP ∩ >=500) ∪ DE = {6} ∪ {4} = {4, 6}
@@ -330,7 +345,8 @@ class IndexResolverTest extends TestCase
         $this->assertSame([4, 6], $result, 'Should intersect AND conditions, then union OR condition');
     }
 
-    public function test_resolve_or_falls_back_when_not_indexed(): void
+    #[Test]
+    public function resolve_or_falls_back_when_not_indexed(): void
     {
         $wheres = [
             ['type' => 'basic', 'column' => 'country', 'operator' => '=', 'value' => 'JP', 'boolean' => 'and'],
@@ -346,9 +362,10 @@ class IndexResolverTest extends TestCase
     // Composite index
     // =========================================================================
 
-    public function test_resolve_composite_index_for_and_equality(): void
+    #[Test]
+    public function resolve_composite_index_for_and_equality(): void
     {
-        // Given a composite index country|category
+        // Arrange a composite index country|category
         $this->store->putCompositeIndex('products', 'v1', 'country|category', [
             'JP|A' => [1, 4],
             'JP|B' => [3],
@@ -364,7 +381,7 @@ class IndexResolverTest extends TestCase
             ['country|category'],
         );
 
-        // When resolving where('country', 'JP')->where('category', 'A')
+        // Act resolving where('country', 'JP')->where('category', 'A')
         $wheres = [
             ['type' => 'basic', 'column' => 'country', 'operator' => '=', 'value' => 'JP', 'boolean' => 'and'],
             ['type' => 'basic', 'column' => 'category', 'operator' => '=', 'value' => 'A', 'boolean' => 'and'],
@@ -372,13 +389,14 @@ class IndexResolverTest extends TestCase
 
         $result = $resolver->resolveIds($wheres);
 
-        // Then IDs [1, 4] should be returned via composite lookup
+        // Assert IDs [1, 4] should be returned via composite lookup
         $this->assertNotNull($result, 'Composite index should resolve AND equality conditions');
         sort($result);
         $this->assertSame([1, 4], $result, 'Composite index should return IDs for combined key');
     }
 
-    public function test_resolve_composite_index_returns_empty_for_no_match(): void
+    #[Test]
+    public function resolve_composite_index_returns_empty_for_no_match(): void
     {
         $this->store->putCompositeIndex('products', 'v1', 'country|category', [
             'JP|A' => [1],
@@ -400,9 +418,10 @@ class IndexResolverTest extends TestCase
         $this->assertSame([], $result, 'Non-matching composite key should return empty array');
     }
 
-    public function test_resolve_composite_skipped_for_non_equality(): void
+    #[Test]
+    public function resolve_composite_skipped_for_non_equality(): void
     {
-        // Given a composite index and individual indexes stored properly
+        // Arrange a composite index and individual indexes stored properly
         $this->store->putCompositeIndex('products', 'v1', 'country|category', [
             'JP|A' => [1],
         ], 3600);
@@ -416,13 +435,13 @@ class IndexResolverTest extends TestCase
             ['country|category'],
         );
 
-        // When one condition uses '>' instead of '=' — composite index is bypassed
+        // Act one condition uses '>' instead of '=' — composite index is bypassed
         $wheres = [
             ['type' => 'basic', 'column' => 'country', 'operator' => '=', 'value' => 'JP', 'boolean' => 'and'],
             ['type' => 'basic', 'column' => 'category', 'operator' => '>', 'value' => 'A', 'boolean' => 'and'],
         ];
 
-        // Then falls back to per-column index resolution:
+        // Assert falls back to per-column index resolution:
         // country=JP → [1,3,6], category>A → [3,4], AND intersection → [3]
         $result = $resolver->resolveIds($wheres);
 
@@ -431,7 +450,8 @@ class IndexResolverTest extends TestCase
         $this->assertSame([3], $result, 'Should return candidates from AND intersection of country and category indexes');
     }
 
-    public function test_resolve_composite_skipped_for_or_boolean(): void
+    #[Test]
+    public function resolve_composite_skipped_for_or_boolean(): void
     {
         $this->store->putCompositeIndex('products', 'v1', 'country|category', [
             'JP|A' => [1],
@@ -460,7 +480,8 @@ class IndexResolverTest extends TestCase
         $this->assertSame([1, 2, 3, 6], $result, 'OR should union country=JP and category=A candidates');
     }
 
-    public function test_resolve_composite_skipped_when_columns_dont_match(): void
+    #[Test]
+    public function resolve_composite_skipped_when_columns_dont_match(): void
     {
         $this->store->putCompositeIndex('products', 'v1', 'country|category', [
             'JP|A' => [1],
@@ -487,9 +508,10 @@ class IndexResolverTest extends TestCase
     // Composite index — whereIn acceleration
     // =========================================================================
 
-    public function test_composite_index_used_for_where_in_plus_equality(): void
+    #[Test]
+    public function composite_index_used_for_where_in_plus_equality(): void
     {
-        // Given composite index country|category
+        // Arrange composite index country|category
         $this->store->putCompositeIndex('products', 'v1', 'country|category', [
             'JP|A' => [1, 4],
             'US|A' => [2],
@@ -515,9 +537,10 @@ class IndexResolverTest extends TestCase
         $this->assertSame([1, 2, 4], $result, 'Should return JP|A + US|A union');
     }
 
-    public function test_composite_index_used_for_two_where_in_conditions(): void
+    #[Test]
+    public function composite_index_used_for_two_where_in_conditions(): void
     {
-        // Given composite index country|category
+        // Arrange composite index country|category
         $this->store->putCompositeIndex('products', 'v1', 'country|category', [
             'JP|A' => [1],
             'JP|B' => [2],
@@ -544,7 +567,8 @@ class IndexResolverTest extends TestCase
         $this->assertSame([1, 2, 3, 4], $result, 'Cartesian product should cover JP|A + JP|B + US|A + US|B');
     }
 
-    public function test_composite_not_used_for_not_in(): void
+    #[Test]
+    public function composite_not_used_for_not_in(): void
     {
         $this->store->putCompositeIndex('products', 'v1', 'country|category', [
             'JP|A' => [1],
@@ -566,7 +590,8 @@ class IndexResolverTest extends TestCase
         $this->assertNull($result, 'NOT IN should not use composite index — falls back to full scan');
     }
 
-    public function test_resolve_not_in_returns_null(): void
+    #[Test]
+    public function resolve_not_in_returns_null(): void
     {
         $where = [
             'type' => 'in',
@@ -585,9 +610,10 @@ class IndexResolverTest extends TestCase
     // Nested group index resolution
     // -------------------------------------------------------------------------
 
-    public function test_nested_group_uses_index_recursively(): void
+    #[Test]
+    public function nested_group_uses_index_recursively(): void
     {
-        // Given: a nested group with indexed inner conditions
+        // Arrange: a nested group with indexed inner conditions
         $where = [
             'type' => 'nested',
             'not' => false,
@@ -597,18 +623,19 @@ class IndexResolverTest extends TestCase
             ],
         ];
 
-        // When: resolving the nested group
+        // Act: resolving the nested group
         $result = $this->resolver()->resolveForWhere($where);
 
-        // Then: inner index is used — returns IDs for country='JP'
+        // Assert: inner index is used — returns IDs for country='JP'
         $this->assertNotNull($result, 'nested group with indexed inner condition should be index-resolved');
         sort($result);
         $this->assertSame([1, 3, 6], $result, 'should return IDs from inner index');
     }
 
-    public function test_nested_or_group_resolved_via_index(): void
+    #[Test]
+    public function nested_or_group_resolved_via_index(): void
     {
-        // Given: nested (country='JP' OR country='DE') — both indexed
+        // Arrange: nested (country='JP' OR country='DE') — both indexed
         $where = [
             'type' => 'nested',
             'not' => false,
@@ -621,15 +648,16 @@ class IndexResolverTest extends TestCase
 
         $result = $this->resolver()->resolveForWhere($where);
 
-        // Then: union of JP and DE
+        // Assert: union of JP and DE
         $this->assertNotNull($result, 'nested OR with all indexed should be resolved');
         sort($result);
         $this->assertSame([1, 3, 4, 6], $result, 'should union JP [1,3,6] and DE [4]');
     }
 
-    public function test_nested_group_with_not_returns_null(): void
+    #[Test]
+    public function nested_group_with_not_returns_null(): void
     {
-        // Given: whereNot(Closure) — negation cannot be index-resolved
+        // Arrange: whereNot(Closure) — negation cannot be index-resolved
         $where = [
             'type' => 'nested',
             'not' => true,
@@ -644,9 +672,10 @@ class IndexResolverTest extends TestCase
         $this->assertNull($result, 'negated nested group (whereNot) cannot be index-resolved');
     }
 
-    public function test_nested_or_with_non_indexed_falls_back_to_null(): void
+    #[Test]
+    public function nested_or_with_non_indexed_falls_back_to_null(): void
     {
-        // Given: nested (country='JP' OR active=true) — active is not indexed
+        // Arrange: nested (country='JP' OR active=true) — active is not indexed
         $where = [
             'type' => 'nested',
             'not' => false,
@@ -662,9 +691,10 @@ class IndexResolverTest extends TestCase
         $this->assertNull($result, 'nested OR with a non-indexed branch cannot be index-resolved');
     }
 
-    public function test_and_with_nested_indexed_group_uses_intersection(): void
+    #[Test]
+    public function and_with_nested_indexed_group_uses_intersection(): void
     {
-        // Given: (country='JP' nested) AND price=500  — both indexed
+        // Arrange: (country='JP' nested) AND price=500  — both indexed
         // resolveIds sees: [{nested: country=JP}, {basic: price=500, boolean: and}]
         $wheres = [
             [

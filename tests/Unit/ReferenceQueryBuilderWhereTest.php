@@ -8,6 +8,7 @@ use Kura\CacheRepository;
 use Kura\ReferenceQueryBuilder;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class ReferenceQueryBuilderWhereTest extends TestCase
@@ -47,7 +48,8 @@ class ReferenceQueryBuilderWhereTest extends TestCase
     // get() without conditions
     // -------------------------------------------------------------------------
 
-    public function test_get_returns_all_records_without_conditions(): void
+    #[Test]
+    public function get_returns_all_records_without_conditions(): void
     {
         $results = $this->builder()->get();
 
@@ -58,7 +60,8 @@ class ReferenceQueryBuilderWhereTest extends TestCase
     // where with = (shorthand)
     // -------------------------------------------------------------------------
 
-    public function test_where_filters_by_equality(): void
+    #[Test]
+    public function where_filters_by_equality(): void
     {
         $results = $this->builder()->where('status', 'active')->get();
 
@@ -68,14 +71,16 @@ class ReferenceQueryBuilderWhereTest extends TestCase
         }
     }
 
-    public function test_where_with_explicit_equals_operator(): void
+    #[Test]
+    public function where_with_explicit_equals_operator(): void
     {
         $results = $this->builder()->where('status', '=', 'active')->get();
 
         $this->assertCount(3, $results, 'where status = active with explicit operator should return 3 records');
     }
 
-    public function test_where_returns_empty_when_no_match(): void
+    #[Test]
+    public function where_returns_empty_when_no_match(): void
     {
         $results = $this->builder()->where('status', 'banned')->get();
 
@@ -86,7 +91,8 @@ class ReferenceQueryBuilderWhereTest extends TestCase
     // Multiple where (AND chaining)
     // -------------------------------------------------------------------------
 
-    public function test_chained_where_acts_as_and(): void
+    #[Test]
+    public function chained_where_acts_as_and(): void
     {
         $results = $this->builder()
             ->where('status', 'active')
@@ -104,7 +110,8 @@ class ReferenceQueryBuilderWhereTest extends TestCase
     // Comparison operators
     // -------------------------------------------------------------------------
 
-    public function test_where_with_greater_than(): void
+    #[Test]
+    public function where_with_greater_than(): void
     {
         $results = $this->builder()->where('age', '>', 25)->get();
 
@@ -114,14 +121,16 @@ class ReferenceQueryBuilderWhereTest extends TestCase
         }
     }
 
-    public function test_where_with_greater_than_or_equal(): void
+    #[Test]
+    public function where_with_greater_than_or_equal(): void
     {
         $results = $this->builder()->where('age', '>=', 30)->get();
 
         $this->assertCount(2, $results, 'age >= 30 should return 2 records (Alice=30, Carol=35)');
     }
 
-    public function test_where_with_less_than(): void
+    #[Test]
+    public function where_with_less_than(): void
     {
         $results = $this->builder()->where('age', '<', 30)->get();
 
@@ -131,14 +140,16 @@ class ReferenceQueryBuilderWhereTest extends TestCase
         }
     }
 
-    public function test_where_with_less_than_or_equal(): void
+    #[Test]
+    public function where_with_less_than_or_equal(): void
     {
         $results = $this->builder()->where('age', '<=', 25)->get();
 
         $this->assertCount(2, $results, 'age <= 25 should return 2 records (Bob=25, Dave=25)');
     }
 
-    public function test_where_with_not_equal(): void
+    #[Test]
+    public function where_with_not_equal(): void
     {
         $results = $this->builder()->where('status', '!=', 'active')->get();
 
@@ -146,7 +157,8 @@ class ReferenceQueryBuilderWhereTest extends TestCase
         $this->assertSame('Bob', $results[0]['name'], 'The non-active record should be Bob');
     }
 
-    public function test_where_with_not_equal_diamond_operator(): void
+    #[Test]
+    public function where_with_not_equal_diamond_operator(): void
     {
         $results = $this->builder()->where('status', '<>', 'active')->get();
 
@@ -157,7 +169,8 @@ class ReferenceQueryBuilderWhereTest extends TestCase
     // LIKE operator
     // -------------------------------------------------------------------------
 
-    public function test_where_like_with_prefix_wildcard(): void
+    #[Test]
+    public function where_like_with_prefix_wildcard(): void
     {
         $results = $this->builder()->where('name', 'like', '%ol')->get();
 
@@ -165,7 +178,8 @@ class ReferenceQueryBuilderWhereTest extends TestCase
         $this->assertSame('Carol', $results[0]['name'], 'LIKE %ol should match Carol');
     }
 
-    public function test_where_like_with_suffix_wildcard(): void
+    #[Test]
+    public function where_like_with_suffix_wildcard(): void
     {
         $results = $this->builder()->where('name', 'like', 'A%')->get();
 
@@ -173,7 +187,8 @@ class ReferenceQueryBuilderWhereTest extends TestCase
         $this->assertSame('Alice', $results[0]['name'], 'LIKE A% should match Alice');
     }
 
-    public function test_where_like_with_both_wildcards(): void
+    #[Test]
+    public function where_like_with_both_wildcards(): void
     {
         $results = $this->builder()->where('name', 'like', '%li%')->get();
 
@@ -181,7 +196,8 @@ class ReferenceQueryBuilderWhereTest extends TestCase
         $this->assertSame('Alice', $results[0]['name'], 'LIKE %li% should match Alice');
     }
 
-    public function test_where_not_like(): void
+    #[Test]
+    public function where_not_like(): void
     {
         $results = $this->builder()->where('name', 'not like', 'A%')->get();
 
@@ -195,7 +211,8 @@ class ReferenceQueryBuilderWhereTest extends TestCase
     // Unsupported operator
     // -------------------------------------------------------------------------
 
-    public function test_unsupported_operator_throws_exception(): void
+    #[Test]
+    public function unsupported_operator_throws_exception(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 

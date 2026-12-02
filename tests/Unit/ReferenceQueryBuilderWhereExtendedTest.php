@@ -9,6 +9,7 @@ use Kura\ReferenceQueryBuilder;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -125,8 +126,9 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
     /**
      * @param  list<int>  $expectedIds
      */
+    #[Test]
     #[DataProvider('betweenProvider')]
-    public function test_where_between_includes_boundary_values(int $min, int $max, array $expectedIds): void
+    public function where_between_includes_boundary_values(int $min, int $max, array $expectedIds): void
     {
         // Arrange
         $builder = $this->users();
@@ -138,7 +140,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame($expectedIds, $result, "whereBetween(age, [{$min}, {$max}]) must include both boundaries");
     }
 
-    public function test_where_not_between_excludes_range(): void
+    #[Test]
+    public function where_not_between_excludes_range(): void
     {
         // Arrange — exclude 25-30: Carol(35), Dave(20)
         $builder = $this->users();
@@ -147,7 +150,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertEqualsCanonicalizing([3, 4], $this->ids($builder->whereNotBetween('age', [25, 30])));
     }
 
-    public function test_or_where_between_unions_results(): void
+    #[Test]
+    public function or_where_between_unions_results(): void
     {
         // Arrange — age=20 OR age BETWEEN 34-36 → Dave + Carol
         $builder = $this->users()->where('age', 20)->orWhereBetween('age', [34, 36]);
@@ -156,7 +160,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertEqualsCanonicalizing([3, 4], $this->ids($builder));
     }
 
-    public function test_or_where_not_between_unions_with_negation(): void
+    #[Test]
+    public function or_where_not_between_unions_with_negation(): void
     {
         // Arrange — age>= 35 OR age NOT BETWEEN 25-35 → Carol + Dave
         $builder = $this->users()
@@ -171,7 +176,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
     // whereBetweenColumns — col BETWEEN min_col AND max_col (same record)
     // =========================================================================
 
-    public function test_where_between_columns_matches_records_inside_range(): void
+    #[Test]
+    public function where_between_columns_matches_records_inside_range(): void
     {
         // Arrange — records 1,2,3 have value within their own [min, max]
         $builder = $this->ranges();
@@ -183,7 +189,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([1, 2, 3], $ids, 'whereBetweenColumns() must match the records whose value lies within their own min and max');
     }
 
-    public function test_where_not_between_columns_matches_records_outside_range(): void
+    #[Test]
+    public function where_not_between_columns_matches_records_outside_range(): void
     {
         // Arrange — records 4,5 are outside their own [min, max]
         $ids = $this->ids($this->ranges()->whereNotBetweenColumns('value', ['min', 'max']));
@@ -195,7 +202,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
     // whereValueBetween — scalar BETWEEN min_col AND max_col
     // =========================================================================
 
-    public function test_where_value_between_matches_records_whose_range_contains_scalar(): void
+    #[Test]
+    public function where_value_between_matches_records_whose_range_contains_scalar(): void
     {
         // scalar=50; records whose [min, max] contain 50 → ids 1,4,5
         $ids = $this->ids($this->ranges()->whereValueBetween(50, ['min', 'max']));
@@ -203,7 +211,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([1, 4, 5], $ids, 'whereValueBetween(50) must match the records whose own range contains 50');
     }
 
-    public function test_where_value_not_between_excludes_records_containing_scalar(): void
+    #[Test]
+    public function where_value_not_between_excludes_records_containing_scalar(): void
     {
         // records whose [min, max] do NOT contain 50 → ids 2,3
         $ids = $this->ids($this->ranges()->whereValueNotBetween(50, ['min', 'max']));
@@ -211,7 +220,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([2, 3], $ids, 'whereValueNotBetween(50) must match the records whose own range does not contain 50');
     }
 
-    public function test_where_value_between_respects_inclusive_boundary(): void
+    #[Test]
+    public function where_value_between_respects_inclusive_boundary(): void
     {
         // scalar=45 exactly; record 3 has [20,45] (max=45=scalar), record 5 has [50,70] (50>45 → NO)
         // id=1:[40,60]→YES; id=2:[60,80]→NO; id=3:[20,45]→YES(45=max); id=4:[40,50]→YES; id=5:[50,70]→NO
@@ -240,8 +250,9 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
     /**
      * @param  list<int>  $expectedIds
      */
+    #[Test]
     #[DataProvider('likeProvider')]
-    public function test_where_like_matches_pattern(string $column, string $pattern, array $expectedIds): void
+    public function where_like_matches_pattern(string $column, string $pattern, array $expectedIds): void
     {
         // Arrange
         $builder = $this->users();
@@ -253,7 +264,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame($expectedIds, $ids, "whereLike({$column}, '{$pattern}') must match the expected records");
     }
 
-    public function test_where_not_like_excludes_pattern(): void
+    #[Test]
+    public function where_not_like_excludes_pattern(): void
     {
         // Arrange — exclude names starting with A → Bob, Carol, Dave, Eve
         $ids = $this->ids($this->users()->whereNotLike('name', 'A%'));
@@ -261,7 +273,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([2, 3, 4, 5], $ids, 'whereNotLike(name, A%) must exclude the names starting with A');
     }
 
-    public function test_where_like_is_case_insensitive_by_default(): void
+    #[Test]
+    public function where_like_is_case_insensitive_by_default(): void
     {
         // 'alice' should match 'Alice'
         $ids = $this->ids($this->users()->whereLike('name', 'alice'));
@@ -269,7 +282,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([1], $ids, 'whereLike() must ignore case by default');
     }
 
-    public function test_where_like_case_sensitive_does_not_match_wrong_case(): void
+    #[Test]
+    public function where_like_case_sensitive_does_not_match_wrong_case(): void
     {
         // case-sensitive 'alice' must NOT match 'Alice'
         $ids = $this->ids($this->users()->whereLike('name', 'alice', caseSensitive: true));
@@ -277,7 +291,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([], $ids, 'whereLike() with caseSensitive must not match a different case');
     }
 
-    public function test_or_where_like_unions_matches(): void
+    #[Test]
+    public function or_where_like_unions_matches(): void
     {
         // Alice OR Eve
         $ids = $this->ids($this->users()->whereLike('name', 'A%')->orWhereLike('name', 'E%'));
@@ -289,7 +304,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
     // whereColumn / orWhereColumn — compare two columns of the same record
     // =========================================================================
 
-    public function test_where_column_equality_operator(): void
+    #[Test]
+    public function where_column_equality_operator(): void
     {
         // age == age is true for every record
         $ids = $this->ids($this->users()->whereColumn('age', 'age'));
@@ -297,7 +313,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([1, 2, 3, 4, 5], $ids, 'whereColumn(age, age) must match every record');
     }
 
-    public function test_where_column_less_than_operator_on_range_data(): void
+    #[Test]
+    public function where_column_less_than_operator_on_range_data(): void
     {
         // record where value < min: id=5 (value=45, min=50)
         $ids = $this->ids($this->ranges()->whereColumn('value', '<', 'min'));
@@ -305,7 +322,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([5], $ids, 'whereColumn(value, <, min) must match the record whose value is below its min');
     }
 
-    public function test_where_column_greater_than_operator_on_range_data(): void
+    #[Test]
+    public function where_column_greater_than_operator_on_range_data(): void
     {
         // record where value > max: id=4 (value=55, max=50)
         $ids = $this->ids($this->ranges()->whereColumn('value', '>', 'max'));
@@ -313,7 +331,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([4], $ids, 'whereColumn(value, >, max) must match the record whose value is above its max');
     }
 
-    public function test_or_where_column_unions_out_of_range_records(): void
+    #[Test]
+    public function or_where_column_unions_out_of_range_records(): void
     {
         // value < min (id=5) OR value > max (id=4)
         $ids = $this->ids(
@@ -327,14 +346,16 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
     // whereNullSafeEquals / orWhereNullSafeEquals
     // =========================================================================
 
-    public function test_where_null_safe_equals_matches_non_null_value(): void
+    #[Test]
+    public function where_null_safe_equals_matches_non_null_value(): void
     {
         $ids = $this->ids($this->users()->whereNullSafeEquals('country', 'JP'));
 
         $this->assertSame([1, 3], $ids, 'whereNullSafeEquals(country, JP) must match the JP users');
     }
 
-    public function test_where_null_safe_equals_matches_null_value(): void
+    #[Test]
+    public function where_null_safe_equals_matches_null_value(): void
     {
         // Arrange — only Bob has a deleted_at; the others are null
         $ids = $this->ids($this->users()->whereNullSafeEquals('deleted_at', null));
@@ -342,7 +363,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([1, 3, 4, 5], $ids, 'whereNullSafeEquals(deleted_at, null) must match the records whose deleted_at is null');
     }
 
-    public function test_or_where_null_safe_equals_unions_results(): void
+    #[Test]
+    public function or_where_null_safe_equals_unions_results(): void
     {
         // country=UK OR deleted_at<=>null → Eve + Alice,Carol,Dave
         $ids = $this->ids(
@@ -356,7 +378,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
     // whereNot / orWhereNot
     // =========================================================================
 
-    public function test_where_not_negates_condition(): void
+    #[Test]
+    public function where_not_negates_condition(): void
     {
         // NOT country=JP → Bob, Dave, Eve
         $ids = $this->ids($this->users()->whereNot('country', 'JP'));
@@ -364,7 +387,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([2, 4, 5], $ids, 'whereNot(country, JP) must match the users outside JP');
     }
 
-    public function test_where_not_with_closure_negates_nested_group(): void
+    #[Test]
+    public function where_not_with_closure_negates_nested_group(): void
     {
         // NOT (country=JP AND age>25) → excludes Alice(JP,30) and Carol(JP,35)
         $ids = $this->ids(
@@ -376,7 +400,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([2, 4, 5], $ids, 'whereNot(closure) must exclude the records matching the whole group');
     }
 
-    public function test_or_where_not_ors_a_negated_condition(): void
+    #[Test]
+    public function or_where_not_ors_a_negated_condition(): void
     {
         // country=UK OR NOT country=JP → Eve + Bob,Dave,Eve → unique: Bob,Dave,Eve
         $ids = $this->ids(
@@ -390,7 +415,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
     // whereAll / whereAny / whereNone
     // =========================================================================
 
-    public function test_where_all_requires_all_columns_to_match(): void
+    #[Test]
+    public function where_all_requires_all_columns_to_match(): void
     {
         // Both name and country must equal 'JP' — no record has name='JP'
         $ids = $this->ids($this->users()->whereAll(['name', 'country'], 'JP'));
@@ -398,7 +424,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([], $ids, 'whereAll() must not match when only some of the columns match');
     }
 
-    public function test_where_all_matches_records_where_every_column_matches(): void
+    #[Test]
+    public function where_all_matches_records_where_every_column_matches(): void
     {
         // Every email contains 'a' (example.com); only Alice, Carol and Dave also have an 'a' in their name
         $ids = $this->ids($this->users()->whereAll(['name', 'email'], 'like', '%a%'));
@@ -406,7 +433,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([1, 3, 4], $ids, 'whereAll() must match the records where every column matches the pattern');
     }
 
-    public function test_where_any_matches_if_at_least_one_column_satisfies(): void
+    #[Test]
+    public function where_any_matches_if_at_least_one_column_satisfies(): void
     {
         // name or email equals 'alice@example.com' → Alice (by email)
         $ids = $this->ids(
@@ -416,7 +444,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([1], $ids, 'whereAny() must match a record where one of the columns matches');
     }
 
-    public function test_where_any_with_like_operator(): void
+    #[Test]
+    public function where_any_with_like_operator(): void
     {
         // name LIKE '%ol%' OR email LIKE '%ol%' → Carol
         $ids = $this->ids($this->users()->whereAny(['name', 'email'], 'like', '%ol%'));
@@ -424,7 +453,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([3], $ids, 'whereAny() with like must match a record where one of the columns matches the pattern');
     }
 
-    public function test_where_none_excludes_records_where_any_column_matches(): void
+    #[Test]
+    public function where_none_excludes_records_where_any_column_matches(): void
     {
         // NONE of name or email equal 'alice@example.com' → excludes Alice (her email matches)
         $ids = $this->ids($this->users()->whereNone(['name', 'email'], '=', 'alice@example.com'));
@@ -436,7 +466,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
     // whereExists / whereNotExists — record-level predicate
     // =========================================================================
 
-    public function test_where_exists_filters_by_record_predicate(): void
+    #[Test]
+    public function where_exists_filters_by_record_predicate(): void
     {
         // age divisible by 5: Alice(30), Bob(25), Carol(35), Dave(20) → ids 1,2,3,4
         $ids = $this->ids($this->users()->whereExists(fn (array $r) => $r['age'] % 5 === 0));
@@ -444,7 +475,8 @@ class ReferenceQueryBuilderWhereExtendedTest extends TestCase
         $this->assertSame([1, 2, 3, 4], $ids, 'whereExists() must keep the records for which the predicate is true');
     }
 
-    public function test_where_not_exists_negates_predicate(): void
+    #[Test]
+    public function where_not_exists_negates_predicate(): void
     {
         // NOT (age % 5 === 0): only Eve(28) → id 5
         $ids = $this->ids($this->users()->whereNotExists(fn (array $r) => $r['age'] % 5 === 0));

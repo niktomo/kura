@@ -10,6 +10,7 @@ use Kura\KuraManager;
 use Kura\ReferenceQueryBuilder;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class KuraManagerTest extends TestCase
@@ -29,7 +30,8 @@ class KuraManagerTest extends TestCase
     // register / registeredTables
     // -------------------------------------------------------------------------
 
-    public function test_register_and_list_tables(): void
+    #[Test]
+    public function register_and_list_tables(): void
     {
         // Arrange
         $loader = new InMemoryLoader([['id' => 1, 'name' => 'Alice']]);
@@ -45,7 +47,8 @@ class KuraManagerTest extends TestCase
         );
     }
 
-    public function test_register_multiple_tables(): void
+    #[Test]
+    public function register_multiple_tables(): void
     {
         // Arrange
         $usersLoader = new InMemoryLoader([['id' => 1, 'name' => 'Alice']]);
@@ -67,7 +70,8 @@ class KuraManagerTest extends TestCase
     // table() returns a ReferenceQueryBuilder
     // -------------------------------------------------------------------------
 
-    public function test_table_throws_for_unregistered(): void
+    #[Test]
+    public function table_throws_for_unregistered(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage("Table 'unknown' is not registered");
@@ -79,7 +83,8 @@ class KuraManagerTest extends TestCase
     // repository() / processor()
     // -------------------------------------------------------------------------
 
-    public function test_repository_returns_cache_repository(): void
+    #[Test]
+    public function repository_returns_cache_repository(): void
     {
         // Arrange
         $loader = new InMemoryLoader([['id' => 1, 'name' => 'Alice']]);
@@ -97,7 +102,8 @@ class KuraManagerTest extends TestCase
         $this->assertSame('users', $repo->table(), 'Repository should be for the correct table');
     }
 
-    public function test_repository_returns_same_instance(): void
+    #[Test]
+    public function repository_returns_same_instance(): void
     {
         // Arrange
         $loader = new InMemoryLoader([['id' => 1, 'name' => 'Alice']]);
@@ -119,7 +125,8 @@ class KuraManagerTest extends TestCase
     // register with factory closure
     // -------------------------------------------------------------------------
 
-    public function test_a_table_registered_with_a_factory_closure_is_queried_from_its_loader(): void
+    #[Test]
+    public function a_table_registered_with_a_factory_closure_is_queried_from_its_loader(): void
     {
         // Arrange
         $loader = new InMemoryLoader([['id' => 1, 'name' => 'Alice']]);
@@ -132,7 +139,8 @@ class KuraManagerTest extends TestCase
         $this->assertSame(['id' => 1, 'name' => 'Alice'], $record, 'ファクトリで登録したテーブルも、そのローダーのデータを返すこと');
     }
 
-    public function test_factory_closure_is_not_invoked_until_first_access(): void
+    #[Test]
+    public function factory_closure_is_not_invoked_until_first_access(): void
     {
         // Arrange
         $invoked = false;
@@ -161,7 +169,8 @@ class KuraManagerTest extends TestCase
         );
     }
 
-    public function test_factory_closure_is_invoked_only_once(): void
+    #[Test]
+    public function factory_closure_is_invoked_only_once(): void
     {
         // Arrange
         $callCount = 0;
@@ -189,7 +198,8 @@ class KuraManagerTest extends TestCase
     // rebuild / rebuildAll
     // -------------------------------------------------------------------------
 
-    public function test_rebuild_populates_cache(): void
+    #[Test]
+    public function rebuild_populates_cache(): void
     {
         // Arrange
         $loader = new InMemoryLoader([
@@ -211,7 +221,8 @@ class KuraManagerTest extends TestCase
         );
     }
 
-    public function test_rebuild_all_populates_all_tables(): void
+    #[Test]
+    public function rebuild_all_populates_all_tables(): void
     {
         // Arrange
         $usersLoader = new InMemoryLoader([['id' => 1, 'name' => 'Alice']]);
@@ -237,7 +248,8 @@ class KuraManagerTest extends TestCase
     // E2E: register → rebuild → query
     // -------------------------------------------------------------------------
 
-    public function test_end_to_end_query_flow(): void
+    #[Test]
+    public function end_to_end_query_flow(): void
     {
         // Arrange
         $loader = new InMemoryLoader([
@@ -260,7 +272,8 @@ class KuraManagerTest extends TestCase
         $this->assertSame('Charlie', $results[1]['name'], 'Should be sorted by name ascending');
     }
 
-    public function test_end_to_end_find(): void
+    #[Test]
+    public function end_to_end_find(): void
     {
         // Arrange
         $loader = new InMemoryLoader([
@@ -278,7 +291,8 @@ class KuraManagerTest extends TestCase
         $this->assertSame('Alice', $record['name'], 'find should return the correct record');
     }
 
-    public function test_end_to_end_self_healing(): void
+    #[Test]
+    public function end_to_end_self_healing(): void
     {
         // Arrange: register but don't rebuild — Self-Healing should trigger
         $loader = new InMemoryLoader([
@@ -294,7 +308,8 @@ class KuraManagerTest extends TestCase
         $this->assertSame('Alice', $record['name'], 'Should return correct data after Self-Healing');
     }
 
-    public function test_end_to_end_aggregates(): void
+    #[Test]
+    public function end_to_end_aggregates(): void
     {
         // Arrange
         $loader = new InMemoryLoader([
@@ -317,7 +332,8 @@ class KuraManagerTest extends TestCase
     // Per-table config override
     // -------------------------------------------------------------------------
 
-    public function test_rebuild_uses_per_table_ttl_override(): void
+    #[Test]
+    public function rebuild_uses_per_table_ttl_override(): void
     {
         // Arrange: per-table config with custom record TTL
         $manager = new KuraManager(
@@ -347,7 +363,8 @@ class KuraManagerTest extends TestCase
     // setVersionOverride
     // -------------------------------------------------------------------------
 
-    public function test_set_version_override_changes_repository_version(): void
+    #[Test]
+    public function set_version_override_changes_repository_version(): void
     {
         // Arrange
         $loader = new InMemoryLoader([['id' => 1, 'name' => 'Alice']], version: 'v1');
@@ -364,7 +381,8 @@ class KuraManagerTest extends TestCase
         );
     }
 
-    public function test_set_version_override_clears_cached_instances(): void
+    #[Test]
+    public function set_version_override_clears_cached_instances(): void
     {
         // Arrange
         $loader = new InMemoryLoader([['id' => 1, 'name' => 'Alice']], version: 'v1');
@@ -383,7 +401,8 @@ class KuraManagerTest extends TestCase
         );
     }
 
-    public function test_set_version_override_rebuild_uses_overridden_version(): void
+    #[Test]
+    public function set_version_override_rebuild_uses_overridden_version(): void
     {
         // Arrange
         $loader = new InMemoryLoader([['id' => 1, 'name' => 'Alice']], version: 'v1');
@@ -408,7 +427,8 @@ class KuraManagerTest extends TestCase
     // rebuildDispatcher injection
     // -------------------------------------------------------------------------
 
-    public function test_rebuild_dispatcher_is_used_on_self_healing(): void
+    #[Test]
+    public function rebuild_dispatcher_is_used_on_self_healing(): void
     {
         // Arrange
         $dispatched = false;

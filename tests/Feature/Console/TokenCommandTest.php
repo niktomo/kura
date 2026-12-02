@@ -9,6 +9,7 @@ use Illuminate\Testing\PendingCommand;
 use Kura\KuraServiceProvider;
 use Kura\Tests\Support\ResolvesApplication;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\Test;
 
 /**
  * kura:token がトークン生成・.env 書き込みをつなぐことを確認する。
@@ -53,7 +54,8 @@ class TokenCommandTest extends TestCase
         return $result;
     }
 
-    public function test_generated_token_is_written_to_env_next_to_a_commented_out_line(): void
+    #[Test]
+    public function generated_token_is_written_to_env_next_to_a_commented_out_line(): void
     {
         // Given: .env にはコメントアウトされた古いトークン行だけがある
         File::put($this->envPath, "# KURA_WARM_TOKEN=old\n");
@@ -66,7 +68,8 @@ class TokenCommandTest extends TestCase
         $this->assertSame(1, $matched, '64 文字のトークンを持つ有効な KURA_WARM_TOKEN 行がちょうど 1 行書き込まれること');
     }
 
-    public function test_show_option_prints_the_configured_token_without_touching_env(): void
+    #[Test]
+    public function show_option_prints_the_configured_token_without_touching_env(): void
     {
         // Given
         File::put($this->envPath, "APP_NAME=Kura\n");

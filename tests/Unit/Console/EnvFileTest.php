@@ -6,6 +6,7 @@ namespace Kura\Tests\Unit\Console;
 
 use Kura\Console\EnvFile;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class EnvFileTest extends TestCase
@@ -24,8 +25,9 @@ class EnvFileTest extends TestCase
         yield '別のキーの一部は有効な行とみなさない' => ["OLD_KURA_WARM_TOKEN=old\n", "OLD_KURA_WARM_TOKEN=old\nKURA_WARM_TOKEN=new\n"];
     }
 
+    #[Test]
     #[DataProvider('contents')]
-    public function test_with_token_sets_exactly_one_active_token_line(string $content, string $expected): void
+    public function with_token_sets_exactly_one_active_token_line(string $content, string $expected): void
     {
         // Act
         $updated = EnvFile::withToken($content, 'new');

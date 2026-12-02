@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Kura\KuraServiceProvider;
 use Kura\Version\DatabaseVersionResolver;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\Test;
 
 /**
  * Feature: Load all version rows from reference_versions table.
@@ -60,67 +61,71 @@ class DatabaseVersionResolverTest extends TestCase
         );
     }
 
-    public function test_loads_all_rows_ordered_by_activated_at(): void
+    #[Test]
+    public function loads_all_rows_ordered_by_activated_at(): void
     {
-        // Arrange
+        // Given
         DB::table('reference_versions')->insert([
             ['version' => 'v1.0.0', 'activated_at' => '2024-01-01 00:00:00'],
             ['version' => 'v2.0.0', 'activated_at' => '2024-06-01 00:00:00'],
             ['version' => 'v3.0.0', 'activated_at' => '2024-12-01 00:00:00'],
         ]);
 
-        // Act
+        // When
         $rows = $this->resolver()->loadAll();
 
-        // Assert
+        // Then
         $this->assertCount(3, $rows, 'Should return all 3 rows regardless of activated_at');
         $this->assertSame('v1.0.0', $rows[0]['version'], 'First row should be earliest activated_at');
         $this->assertSame('v2.0.0', $rows[1]['version'], 'Second row in order');
         $this->assertSame('v3.0.0', $rows[2]['version'], 'Third row should be latest activated_at');
     }
 
-    public function test_returns_empty_array_when_table_is_empty(): void
+    #[Test]
+    public function returns_empty_array_when_table_is_empty(): void
     {
-        // Arrange — empty table
-        // Act
+        // Given — empty table
+        // When
         $rows = $this->resolver()->loadAll();
 
-        // Assert
+        // Then
         $this->assertSame([], $rows, 'Should return empty array when no rows exist');
     }
 
-    public function test_rows_contain_version_and_activated_at_keys(): void
+    #[Test]
+    public function rows_contain_version_and_activated_at_keys(): void
     {
-        // Arrange
+        // Given
         DB::table('reference_versions')->insert([
             ['version' => 'v1.0.0', 'activated_at' => '2024-01-01 00:00:00'],
         ]);
 
-        // Act
+        // When
         $rows = $this->resolver()->loadAll();
 
-        // Assert
+        // Then
         $this->assertArrayHasKey('version', $rows[0], 'Each row should have a version key');
         $this->assertArrayHasKey('activated_at', $rows[0], 'Each row should have an activated_at key');
         $this->assertSame('v1.0.0', $rows[0]['version'], 'version value should match');
         $this->assertSame('2024-01-01 00:00:00', $rows[0]['activated_at'], 'activated_at value should match');
     }
 
-    public function test_uses_custom_column_names(): void
+    #[Test]
+    public function uses_custom_column_names(): void
     {
-        // Arrange
+        // Given
         DB::table('reference_versions')->insert([
             ['version' => 'v5.0.0', 'activated_at' => '2024-01-01 00:00:00'],
         ]);
 
-        // Act
+        // When
         $rows = $this->resolver(
             table: 'reference_versions',
             versionColumn: 'version',
             startAtColumn: 'activated_at',
         )->loadAll();
 
-        // Assert
+        // Then
         $this->assertCount(1, $rows, 'Should return one row');
         $this->assertSame('v5.0.0', $rows[0]['version'], 'Should work with explicitly specified column names');
     }

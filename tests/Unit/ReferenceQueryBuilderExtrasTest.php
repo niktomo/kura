@@ -8,6 +8,7 @@ use Kura\CacheRepository;
 use Kura\ReferenceQueryBuilder;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -87,14 +88,16 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
     // pluck()
     // =========================================================================
 
-    public function test_pluck_returns_column_values(): void
+    #[Test]
+    public function pluck_returns_column_values(): void
     {
         $names = $this->userBuilder()->orderBy('id')->pluck('name');
 
         $this->assertSame(['Alice', 'Bob', 'Carol', 'Dave', 'Eve'], $names, 'pluck(name) must return the names in id order');
     }
 
-    public function test_pluck_with_filter(): void
+    #[Test]
+    public function pluck_with_filter(): void
     {
         $ids = $this->userBuilder()->where('country', 'JP')->pluck('id');
 
@@ -105,7 +108,8 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
     // Bitwise operators via where() — mirrors Laravel's bitwiseOperators
     // =========================================================================
 
-    public function test_where_bitwise_and_matches_records_with_bit_set(): void
+    #[Test]
+    public function where_bitwise_and_matches_records_with_bit_set(): void
     {
         // flag bit 1 (verified): Alice(0b101), Bob(0b011)
         $results = $this->userBuilder()->where('flags', '&', 0b001)->get();
@@ -113,7 +117,8 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
         $this->assertEqualsCanonicalizing([1, 2], $this->ids($results));
     }
 
-    public function test_where_not_bitwise_matches_records_without_bit(): void
+    #[Test]
+    public function where_not_bitwise_matches_records_without_bit(): void
     {
         // not verified: Carol(0b010), Dave(0b000), Eve(0b100)
         $results = $this->userBuilder()->where('flags', '!&', 0b001)->get();
@@ -121,7 +126,8 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
         $this->assertEqualsCanonicalizing([3, 4, 5], $this->ids($results));
     }
 
-    public function test_where_bitwise_admin_flag(): void
+    #[Test]
+    public function where_bitwise_admin_flag(): void
     {
         // admin bit (0b100): Alice(0b101), Eve(0b100)
         $results = $this->userBuilder()->where('flags', '&', 0b100)->get();
@@ -129,7 +135,8 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
         $this->assertEqualsCanonicalizing([1, 5], $this->ids($results));
     }
 
-    public function test_or_where_bitwise(): void
+    #[Test]
+    public function or_where_bitwise(): void
     {
         // admin OR premium: Alice(admin), Bob(premium), Carol(premium), Eve(admin)
         $results = $this->userBuilder()
@@ -140,7 +147,8 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
         $this->assertEqualsCanonicalizing([1, 2, 3, 5], $this->ids($results));
     }
 
-    public function test_where_bitwise_combined_with_where(): void
+    #[Test]
+    public function where_bitwise_combined_with_where(): void
     {
         // JP AND admin: Alice
         $results = $this->userBuilder()
@@ -155,7 +163,8 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
     // whereFilter  (raw PHP predicate)
     // =========================================================================
 
-    public function test_where_filter_with_custom_closure(): void
+    #[Test]
+    public function where_filter_with_custom_closure(): void
     {
         // age is even: Alice(30)✓, Dave(20)✓, Eve(28)✓
         $results = $this->userBuilder()
@@ -165,7 +174,8 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
         $this->assertEqualsCanonicalizing([1, 4, 5], $this->ids($results));
     }
 
-    public function test_where_filter_with_complex_expression(): void
+    #[Test]
+    public function where_filter_with_complex_expression(): void
     {
         // both verified AND premium bits set: Bob(0b011)
         $results = $this->userBuilder()
@@ -175,7 +185,8 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
         $this->assertSame([2], $this->ids($results), 'whereFilter() must keep the records for which the predicate is true (Bob)');
     }
 
-    public function test_or_where_filter(): void
+    #[Test]
+    public function or_where_filter(): void
     {
         // country=JP OR age < 25
         $results = $this->userBuilder()
@@ -187,7 +198,8 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
         $this->assertEqualsCanonicalizing([1, 3, 4], $this->ids($results));
     }
 
-    public function test_where_filter_chained_with_where(): void
+    #[Test]
+    public function where_filter_chained_with_where(): void
     {
         // country=US AND name starts with B
         $results = $this->userBuilder()
@@ -202,7 +214,8 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
     // whereIn with Closure subquery (lazy evaluation)
     // =========================================================================
 
-    public function test_where_in_with_closure_subquery(): void
+    #[Test]
+    public function where_in_with_closure_subquery(): void
     {
         // Get users whose country is active (JP, US)
         $countryBuilder = $this->countryBuilder();
@@ -215,7 +228,8 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
         $this->assertEqualsCanonicalizing([1, 2, 3, 4], $this->ids($results));
     }
 
-    public function test_where_not_in_with_closure_subquery(): void
+    #[Test]
+    public function where_not_in_with_closure_subquery(): void
     {
         // Users NOT in active countries → Eve (UK)
         $countryBuilder = $this->countryBuilder();
@@ -227,29 +241,34 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
         $this->assertSame([5], $this->ids($results), 'whereNotIn() with a closure must exclude the users in the active countries');
     }
 
-    public function test_subquery_is_evaluated_lazily(): void
+    #[Test]
+    public function subquery_runs_once_when_the_query_executes_not_when_it_is_built(): void
     {
-        // Build the subquery closure but modify data before executing.
-        // The closure captures $countryBuilder by reference; the array in
-        // ArrayStore is populated only when builder() first queries it.
+        // Arrange
+        $calls = 0;
         $countryBuilder = $this->countryBuilder();
+        $query = $this->userBuilder()->whereIn('country', static function () use (&$calls, $countryBuilder): array {
+            $calls++;
 
-        $query = $this->userBuilder()
-            ->whereIn('country', fn () => $countryBuilder->where('active', false)->pluck('code'));
+            return $countryBuilder->where('active', false)->pluck('code');
+        });
+        $callsBeforeExecution = $calls;
 
-        // No execution yet — subquery has not run.
-        // Now run it.
+        // Act
         $results = $query->get();
 
-        // inactive countries: UK → Eve
-        $this->assertSame([5], $this->ids($results), 'The closure subquery must be evaluated when the query runs');
+        // Assert — inactive countries: UK → Eve
+        $this->assertSame(0, $callsBeforeExecution, 'Building the query must not run the subquery');
+        $this->assertSame(1, $calls, 'Running the query must run the subquery once, not once per record');
+        $this->assertSame([5], $this->ids($results), 'Records must be filtered by the subquery result');
     }
 
     // =========================================================================
     // Complex nested AND/OR via Closure
     // =========================================================================
 
-    public function test_complex_nested_with_bitwise_and_filter(): void
+    #[Test]
+    public function complex_nested_with_bitwise_and_filter(): void
     {
         // (country=JP AND admin-bit set) OR (age > 27 AND verified-bit set)
         $results = $this->userBuilder()
@@ -267,7 +286,8 @@ class ReferenceQueryBuilderExtrasTest extends TestCase
         $this->assertEqualsCanonicalizing([1], $this->ids($results));
     }
 
-    public function test_nested_or_with_subquery(): void
+    #[Test]
+    public function nested_or_with_subquery(): void
     {
         $countryBuilder = $this->countryBuilder();
 

@@ -8,6 +8,7 @@ use Kura\CacheRepository;
 use Kura\ReferenceQueryBuilder;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class ReferenceQueryBuilderFirstCountTest extends TestCase
@@ -46,7 +47,8 @@ class ReferenceQueryBuilderFirstCountTest extends TestCase
     // first()
     // -------------------------------------------------------------------------
 
-    public function test_first_returns_first_matching_record(): void
+    #[Test]
+    public function first_returns_first_matching_record(): void
     {
         $result = $this->builder()->where('status', 'active')->first();
 
@@ -54,14 +56,16 @@ class ReferenceQueryBuilderFirstCountTest extends TestCase
         $this->assertSame(1, $result['id'], 'first() should return Alice (id=1) as the first active record');
     }
 
-    public function test_first_returns_null_when_no_match(): void
+    #[Test]
+    public function first_returns_null_when_no_match(): void
     {
         $result = $this->builder()->where('status', 'banned')->first();
 
         $this->assertNull($result, 'first() should return null when no records match');
     }
 
-    public function test_first_without_conditions_returns_first_record(): void
+    #[Test]
+    public function first_without_conditions_returns_first_record(): void
     {
         $result = $this->builder()->first();
 
@@ -69,7 +73,8 @@ class ReferenceQueryBuilderFirstCountTest extends TestCase
         $this->assertSame(1, $result['id'], 'first() without conditions should return the first record (id=1)');
     }
 
-    public function test_first_respects_order_by(): void
+    #[Test]
+    public function first_respects_order_by(): void
     {
         $result = $this->builder()
             ->where('status', 'active')
@@ -84,12 +89,14 @@ class ReferenceQueryBuilderFirstCountTest extends TestCase
     // count()
     // -------------------------------------------------------------------------
 
-    public function test_count_returns_total_when_no_conditions(): void
+    #[Test]
+    public function count_returns_total_when_no_conditions(): void
     {
         $this->assertSame(3, $this->builder()->count(), 'count() without conditions should return total record count');
     }
 
-    public function test_count_returns_matching_record_count(): void
+    #[Test]
+    public function count_returns_matching_record_count(): void
     {
         $this->assertSame(
             2,
@@ -98,7 +105,8 @@ class ReferenceQueryBuilderFirstCountTest extends TestCase
         );
     }
 
-    public function test_count_returns_zero_when_no_match(): void
+    #[Test]
+    public function count_returns_zero_when_no_match(): void
     {
         $this->assertSame(
             0,
@@ -111,7 +119,8 @@ class ReferenceQueryBuilderFirstCountTest extends TestCase
     // cursor()
     // -------------------------------------------------------------------------
 
-    public function test_cursor_yields_matching_records(): void
+    #[Test]
+    public function cursor_yields_matching_records(): void
     {
         $cursor = $this->builder()->where('status', 'active')->cursor();
 
@@ -123,7 +132,8 @@ class ReferenceQueryBuilderFirstCountTest extends TestCase
         $this->assertCount(2, $results, 'cursor() with status=active should yield 2 records');
     }
 
-    public function test_cursor_is_lazy_and_does_not_preload(): void
+    #[Test]
+    public function cursor_is_lazy_and_does_not_preload(): void
     {
         $cursor = $this->builder()->cursor();
 

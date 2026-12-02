@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use Kura\Contracts\VersionsLoaderInterface;
 use Kura\Tests\Support\FrozenClock;
 use Kura\Version\CachedVersionResolver;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class CachedVersionResolverTest extends TestCase
@@ -47,7 +48,8 @@ class CachedVersionResolverTest extends TestCase
     // Version filtering
     // -------------------------------------------------------------------------
 
-    public function test_returns_latest_active_version(): void
+    #[Test]
+    public function returns_latest_active_version(): void
     {
         // Arrange
         $resolver = $this->resolver([
@@ -63,7 +65,8 @@ class CachedVersionResolverTest extends TestCase
         $this->assertSame('v2.0.0', $version, 'Should return the latest version with activated_at <= now()');
     }
 
-    public function test_returns_null_when_all_versions_are_future(): void
+    #[Test]
+    public function returns_null_when_all_versions_are_future(): void
     {
         // Arrange
         $resolver = $this->resolver([
@@ -77,7 +80,8 @@ class CachedVersionResolverTest extends TestCase
         $this->assertNull($version, 'Should return null when no version is active yet');
     }
 
-    public function test_returns_null_when_rows_are_empty(): void
+    #[Test]
+    public function returns_null_when_rows_are_empty(): void
     {
         // Arrange
         $resolver = $this->resolver([]);
@@ -89,7 +93,8 @@ class CachedVersionResolverTest extends TestCase
         $this->assertNull($version, 'Should return null when there are no version rows');
     }
 
-    public function test_version_becomes_active_exactly_at_activated_at(): void
+    #[Test]
+    public function version_becomes_active_exactly_at_activated_at(): void
     {
         // Arrange
         $resolver = $this->resolver([
@@ -103,7 +108,8 @@ class CachedVersionResolverTest extends TestCase
         $this->assertSame('v1.0.0', $version, 'Version should be active exactly at activated_at');
     }
 
-    public function test_version_is_not_active_one_second_before_activated_at(): void
+    #[Test]
+    public function version_is_not_active_one_second_before_activated_at(): void
     {
         // Arrange
         $resolver = $this->resolver([
@@ -117,7 +123,8 @@ class CachedVersionResolverTest extends TestCase
         $this->assertNull($version, 'Version should not be active before activated_at');
     }
 
-    public function test_returns_latest_by_activated_at_regardless_of_row_order(): void
+    #[Test]
+    public function returns_latest_by_activated_at_regardless_of_row_order(): void
     {
         // Arrange — rows in reverse order
         $resolver = $this->resolver([
@@ -136,7 +143,8 @@ class CachedVersionResolverTest extends TestCase
     // Caching: loadAll() call count
     // -------------------------------------------------------------------------
 
-    public function test_loadall_called_once_within_same_request(): void
+    #[Test]
+    public function loadall_called_once_within_same_request(): void
     {
         // Arrange
         $loader = $this->makeLoader([
@@ -157,7 +165,8 @@ class CachedVersionResolverTest extends TestCase
         $this->assertSame(1, $loader->callCount, 'loadAll() should be called once; PHP var serves subsequent calls');
     }
 
-    public function test_loadall_not_called_when_null_result_is_returned(): void
+    #[Test]
+    public function loadall_not_called_when_null_result_is_returned(): void
     {
         // Arrange — no active version
         $loader = $this->makeLoader([
@@ -181,7 +190,8 @@ class CachedVersionResolverTest extends TestCase
     // resetRequestCache
     // -------------------------------------------------------------------------
 
-    public function test_reset_request_cache_causes_re_evaluation_on_next_resolve(): void
+    #[Test]
+    public function reset_request_cache_causes_re_evaluation_on_next_resolve(): void
     {
         // Arrange
         $loader = $this->makeLoader([
@@ -203,7 +213,8 @@ class CachedVersionResolverTest extends TestCase
         $this->assertSame(2, $loader->callCount, 'loadAll() should be called again after resetRequestCache()');
     }
 
-    public function test_reset_request_cache_does_not_clear_apcu(): void
+    #[Test]
+    public function reset_request_cache_does_not_clear_apcu(): void
     {
         // Arrange — APCu disabled; verify PHP var is cleared, source re-consulted
         $loader = $this->makeLoader([
@@ -227,7 +238,8 @@ class CachedVersionResolverTest extends TestCase
     // clearCache
     // -------------------------------------------------------------------------
 
-    public function test_clear_cache_forces_reload_from_source(): void
+    #[Test]
+    public function clear_cache_forces_reload_from_source(): void
     {
         // Arrange
         $loader = $this->makeLoader([

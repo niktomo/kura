@@ -12,6 +12,7 @@ use Kura\Store\StoreInterface;
 use Kura\Tests\Support\InMemoryLoader;
 use Kura\Tests\Support\ResolvesApplication;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\Test;
 
 /**
  * Kura を入れた Laravel アプリで、テーブルの登録・キャッシュ構築・Facade からの問い合わせがつながることを確認する。
@@ -45,7 +46,8 @@ class KuraIntegrationTest extends TestCase
         return $this->application()->make(KuraManager::class);
     }
 
-    public function test_a_table_registered_and_built_in_the_container_is_queried_through_the_facade(): void
+    #[Test]
+    public function a_table_registered_and_built_in_the_container_is_queried_through_the_facade(): void
     {
         // Given: コンテナの KuraManager に users を登録し、キャッシュを構築した
         $this->manager()->register('users', new InMemoryLoader([
@@ -62,7 +64,8 @@ class KuraIntegrationTest extends TestCase
         $this->assertSame(['Charlie', 'Alice'], $names, 'Facade の問い合わせが、コンテナで登録・構築したキャッシュに届くこと');
     }
 
-    public function test_querying_a_table_that_was_never_built_loads_it_from_the_loader(): void
+    #[Test]
+    public function querying_a_table_that_was_never_built_loads_it_from_the_loader(): void
     {
         // Given: 登録だけしてキャッシュは構築していない
         $this->manager()->register('users', new InMemoryLoader([
@@ -77,7 +80,8 @@ class KuraIntegrationTest extends TestCase
         $this->assertSame(2, $count, 'キャッシュが無いときはローダーから読み込んで結果を返すこと（自己修復）');
     }
 
-    public function test_rebuild_all_builds_every_registered_table_independently(): void
+    #[Test]
+    public function rebuild_all_builds_every_registered_table_independently(): void
     {
         // Given
         $this->manager()->register('users', new InMemoryLoader([['id' => 1, 'name' => 'Alice']]));

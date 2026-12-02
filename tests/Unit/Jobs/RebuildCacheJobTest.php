@@ -8,6 +8,7 @@ use Kura\Jobs\RebuildCacheJob;
 use Kura\KuraManager;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class RebuildCacheJobTest extends TestCase
@@ -16,7 +17,8 @@ class RebuildCacheJobTest extends TestCase
     // Constructor
     // -------------------------------------------------------------------------
 
-    public function test_constructor_sets_table_name(): void
+    #[Test]
+    public function constructor_sets_table_name(): void
     {
         // Arrange & Act
         $job = new RebuildCacheJob('products');
@@ -25,7 +27,8 @@ class RebuildCacheJobTest extends TestCase
         $this->assertSame('products', $job->table, 'table should be set from constructor');
     }
 
-    public function test_default_tries_is_three(): void
+    #[Test]
+    public function default_tries_is_three(): void
     {
         // Arrange & Act
         $job = new RebuildCacheJob('products');
@@ -38,7 +41,8 @@ class RebuildCacheJobTest extends TestCase
     // handle() delegates to KuraManager::rebuild()
     // -------------------------------------------------------------------------
 
-    public function test_handle_calls_manager_rebuild(): void
+    #[Test]
+    public function handle_calls_manager_rebuild(): void
     {
         // Arrange
         $store = new ArrayStore;
@@ -63,7 +67,8 @@ class RebuildCacheJobTest extends TestCase
         );
     }
 
-    public function test_handle_rebuilds_correct_table_only(): void
+    #[Test]
+    public function handle_rebuilds_correct_table_only(): void
     {
         // Arrange
         $store = new ArrayStore;
@@ -95,7 +100,8 @@ class RebuildCacheJobTest extends TestCase
     // Version override
     // -------------------------------------------------------------------------
 
-    public function test_version_defaults_to_null(): void
+    #[Test]
+    public function version_defaults_to_null(): void
     {
         // Arrange & Act
         $job = new RebuildCacheJob('products');
@@ -104,7 +110,8 @@ class RebuildCacheJobTest extends TestCase
         $this->assertNull($job->version, 'version should default to null');
     }
 
-    public function test_handle_applies_version_override_when_set(): void
+    #[Test]
+    public function handle_applies_version_override_when_set(): void
     {
         // Arrange
         $store = new ArrayStore;
@@ -131,7 +138,8 @@ class RebuildCacheJobTest extends TestCase
         );
     }
 
-    public function test_handle_does_not_set_version_when_null(): void
+    #[Test]
+    public function handle_does_not_set_version_when_null(): void
     {
         // Arrange
         $store = new ArrayStore;
@@ -157,7 +165,8 @@ class RebuildCacheJobTest extends TestCase
     // Queue configuration
     // -------------------------------------------------------------------------
 
-    public function test_tries_can_be_overridden(): void
+    #[Test]
+    public function tries_can_be_overridden(): void
     {
         // Arrange
         $job = new RebuildCacheJob('products');

@@ -8,6 +8,7 @@ use Kura\CacheRepository;
 use Kura\ReferenceQueryBuilder;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
@@ -57,7 +58,8 @@ class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
     // whereIn / whereNotIn
     // -------------------------------------------------------------------------
 
-    public function test_where_in(): void
+    #[Test]
+    public function where_in(): void
     {
         $results = $this->builder()->whereIn('status', ['active', 'inactive'])->get();
 
@@ -68,7 +70,8 @@ class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
         );
     }
 
-    public function test_where_not_in(): void
+    #[Test]
+    public function where_not_in(): void
     {
         $results = $this->builder()->whereNotIn('status', ['active', 'inactive'])->get();
 
@@ -79,7 +82,8 @@ class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
         );
     }
 
-    public function test_where_in_with_empty_values_returns_nothing(): void
+    #[Test]
+    public function where_in_with_empty_values_returns_nothing(): void
     {
         $results = $this->builder()->whereIn('status', [])->get();
 
@@ -90,7 +94,8 @@ class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
         );
     }
 
-    public function test_where_in_chained_with_where(): void
+    #[Test]
+    public function where_in_chained_with_where(): void
     {
         $results = $this->builder()
             ->where('country', 'JP')
@@ -108,7 +113,8 @@ class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
     // whereNull / whereNotNull
     // -------------------------------------------------------------------------
 
-    public function test_where_null(): void
+    #[Test]
+    public function where_null(): void
     {
         $results = $this->builder()->whereNull('deleted_at')->get();
 
@@ -119,7 +125,8 @@ class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
         );
     }
 
-    public function test_where_not_null(): void
+    #[Test]
+    public function where_not_null(): void
     {
         $results = $this->builder()->whereNotNull('deleted_at')->get();
 
@@ -130,7 +137,8 @@ class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
         );
     }
 
-    public function test_where_null_chained_with_where(): void
+    #[Test]
+    public function where_null_chained_with_where(): void
     {
         $results = $this->builder()
             ->where('status', 'active')
@@ -148,7 +156,8 @@ class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
     // orWhere
     // -------------------------------------------------------------------------
 
-    public function test_or_where(): void
+    #[Test]
+    public function or_where(): void
     {
         $results = $this->builder()
             ->where('status', 'inactive')
@@ -162,7 +171,8 @@ class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
         );
     }
 
-    public function test_or_where_in(): void
+    #[Test]
+    public function or_where_in(): void
     {
         $results = $this->builder()
             ->where('country', 'JP')
@@ -176,7 +186,8 @@ class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
         );
     }
 
-    public function test_or_where_null(): void
+    #[Test]
+    public function or_where_null(): void
     {
         $results = $this->builder()
             ->where('status', 'banned')
@@ -190,7 +201,8 @@ class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
         );
     }
 
-    public function test_or_where_not_null(): void
+    #[Test]
+    public function or_where_not_null(): void
     {
         $results = $this->builder()
             ->where('status', 'banned')
@@ -208,7 +220,8 @@ class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
     // Closure grouping
     // -------------------------------------------------------------------------
 
-    public function test_where_closure_groups_conditions_with_and(): void
+    #[Test]
+    public function where_closure_groups_conditions_with_and(): void
     {
         $results = $this->builder()
             ->where(function (ReferenceQueryBuilder $q) {
@@ -223,7 +236,8 @@ class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
         );
     }
 
-    public function test_or_where_closure(): void
+    #[Test]
+    public function or_where_closure(): void
     {
         $results = $this->builder()
             ->where('role', 'admin')
@@ -239,7 +253,8 @@ class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
         );
     }
 
-    public function test_where_closure_with_or_inside(): void
+    #[Test]
+    public function where_closure_with_or_inside(): void
     {
         $results = $this->builder()
             ->where('country', 'UK')
@@ -255,7 +270,8 @@ class ReferenceQueryBuilderAdvancedWhereTest extends TestCase
         );
     }
 
-    public function test_complex_nested_conditions(): void
+    #[Test]
+    public function complex_nested_conditions(): void
     {
         $results = $this->builder()
             ->where(function (ReferenceQueryBuilder $q) {

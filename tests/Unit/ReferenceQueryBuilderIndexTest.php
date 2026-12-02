@@ -8,6 +8,7 @@ use Kura\CacheRepository;
 use Kura\ReferenceQueryBuilder;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -54,7 +55,8 @@ class ReferenceQueryBuilderIndexTest extends TestCase
     // Exact match queries (previously used unique index)
     // -------------------------------------------------------------------------
 
-    public function test_where_exact_match_on_email(): void
+    #[Test]
+    public function where_exact_match_on_email(): void
     {
         $results = $this->builder()
             ->where('email', 'alice@example.com')
@@ -72,7 +74,8 @@ class ReferenceQueryBuilderIndexTest extends TestCase
         );
     }
 
-    public function test_exact_match_returns_empty_for_unknown_value(): void
+    #[Test]
+    public function exact_match_returns_empty_for_unknown_value(): void
     {
         $results = $this->builder()
             ->where('email', 'nobody@example.com')
@@ -89,7 +92,8 @@ class ReferenceQueryBuilderIndexTest extends TestCase
     // Non-unique filter queries (previously used non-unique index)
     // -------------------------------------------------------------------------
 
-    public function test_where_filters_by_status(): void
+    #[Test]
+    public function where_filters_by_status(): void
     {
         $results = $this->builder()
             ->where('status', 'active')
@@ -113,7 +117,8 @@ class ReferenceQueryBuilderIndexTest extends TestCase
     // Multi-column filter queries (previously used composite index)
     // -------------------------------------------------------------------------
 
-    public function test_where_with_multiple_columns(): void
+    #[Test]
+    public function where_with_multiple_columns(): void
     {
         $results = $this->builder()
             ->where('country', 'JP')
@@ -131,7 +136,8 @@ class ReferenceQueryBuilderIndexTest extends TestCase
         }
     }
 
-    public function test_where_with_single_column_filter(): void
+    #[Test]
+    public function where_with_single_column_filter(): void
     {
         $results = $this->builder()
             ->where('country', 'US')
@@ -151,7 +157,8 @@ class ReferenceQueryBuilderIndexTest extends TestCase
     // Full scan (no index optimization)
     // -------------------------------------------------------------------------
 
-    public function test_full_scan_returns_correct_results(): void
+    #[Test]
+    public function full_scan_returns_correct_results(): void
     {
         $results = $this->builder()
             ->where('country', 'JP')

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kura\Tests\Unit\Index;
 
 use Kura\Index\IndexDefinition;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class IndexDefinitionTest extends TestCase
@@ -13,7 +14,8 @@ class IndexDefinitionTest extends TestCase
     // Constructor
     // -------------------------------------------------------------------------
 
-    public function test_constructor_sets_columns_and_unique(): void
+    #[Test]
+    public function constructor_sets_columns_and_unique(): void
     {
         // Arrange & Act
         $def = new IndexDefinition(columns: ['country'], unique: true);
@@ -23,7 +25,8 @@ class IndexDefinitionTest extends TestCase
         $this->assertTrue($def->unique, 'unique should be set from constructor');
     }
 
-    public function test_constructor_defaults_to_non_unique(): void
+    #[Test]
+    public function constructor_defaults_to_non_unique(): void
     {
         // Arrange & Act
         $def = new IndexDefinition(columns: ['name']);
@@ -36,7 +39,8 @@ class IndexDefinitionTest extends TestCase
     // Static factory: unique()
     // -------------------------------------------------------------------------
 
-    public function test_unique_factory_creates_unique_definition(): void
+    #[Test]
+    public function unique_factory_creates_unique_definition(): void
     {
         // Arrange & Act
         $def = IndexDefinition::unique('email');
@@ -46,7 +50,8 @@ class IndexDefinitionTest extends TestCase
         $this->assertTrue($def->unique, 'unique() should set unique to true');
     }
 
-    public function test_unique_factory_with_multiple_columns(): void
+    #[Test]
+    public function unique_factory_with_multiple_columns(): void
     {
         // Arrange & Act
         $def = IndexDefinition::unique('country', 'category');
@@ -60,7 +65,8 @@ class IndexDefinitionTest extends TestCase
     // Static factory: nonUnique()
     // -------------------------------------------------------------------------
 
-    public function test_non_unique_factory_creates_non_unique_definition(): void
+    #[Test]
+    public function non_unique_factory_creates_non_unique_definition(): void
     {
         // Arrange & Act
         $def = IndexDefinition::nonUnique('country');
@@ -70,7 +76,8 @@ class IndexDefinitionTest extends TestCase
         $this->assertFalse($def->unique, 'nonUnique() should set unique to false');
     }
 
-    public function test_non_unique_factory_with_multiple_columns(): void
+    #[Test]
+    public function non_unique_factory_with_multiple_columns(): void
     {
         // Arrange & Act
         $def = IndexDefinition::nonUnique('country', 'category');

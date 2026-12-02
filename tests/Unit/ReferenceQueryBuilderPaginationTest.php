@@ -10,15 +10,11 @@ use Kura\CacheRepository;
 use Kura\ReferenceQueryBuilder;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Feature tests (BDD / Gherkin-style) for pagination.
- *
- * Covers: paginate(), simplePaginate().
- *
- * Each test describes a concrete scenario using Given/When/Then phrasing so
- * that the intent is clear without reading the assertion code.
+ * paginate() and simplePaginate() over ten cached users.
  */
 class ReferenceQueryBuilderPaginationTest extends TestCase
 {
@@ -67,14 +63,8 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
     // paginate() — LengthAwarePaginator (total count known)
     // =========================================================================
 
-    /**
-     * Scenario: Paginating all records on the first page.
-     *
-     * Given 10 users
-     * When  I call paginate(3, page: 1)
-     * Then  I receive the first 3 users, total is 10, and there are more pages.
-     */
-    public function test_paginate_returns_first_page_with_correct_meta(): void
+    #[Test]
+    public function paginate_returns_first_page_with_correct_meta(): void
     {
         $paginator = $this->builder()->orderBy('id')->paginate(3, page: 1);
 
@@ -85,14 +75,8 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
         $this->assertSame([1, 2, 3], array_column($paginator->items(), 'id'), 'The first page must hold the first three users');
     }
 
-    /**
-     * Scenario: Requesting the last page when total does not divide evenly.
-     *
-     * Given 10 users
-     * When  I call paginate(3, page: 4) — 4th page of 3 has 1 record
-     * Then  I receive 1 user and there are no more pages.
-     */
-    public function test_paginate_last_page_has_remaining_records(): void
+    #[Test]
+    public function paginate_last_page_has_remaining_records(): void
     {
         $paginator = $this->builder()->orderBy('id')->paginate(3, page: 4);
 
@@ -101,14 +85,8 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
         $this->assertFalse($paginator->hasMorePages(), 'hasMorePages() must be false on the last page');
     }
 
-    /**
-     * Scenario: Paginating a filtered result set.
-     *
-     * Given 4 JP users (Alice, Carol, Frank, Heidi)
-     * When  I paginate with 2 per page, page 2
-     * Then  I get the 3rd and 4th JP user, total is 4.
-     */
-    public function test_paginate_respects_where_conditions(): void
+    #[Test]
+    public function paginate_respects_where_conditions(): void
     {
         $paginator = $this->builder()
             ->where('country', 'JP')
@@ -119,14 +97,8 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
         $this->assertSame([6, 8], array_column($paginator->items(), 'id'), 'Page 2 must hold the third and fourth JP users (Frank, Heidi)');
     }
 
-    /**
-     * Scenario: Paginating an empty result set.
-     *
-     * Given 0 users matching country=AU
-     * When  I paginate
-     * Then  total is 0, items are empty, no more pages.
-     */
-    public function test_paginate_on_empty_result_set(): void
+    #[Test]
+    public function paginate_on_empty_result_set(): void
     {
         $paginator = $this->builder()->where('country', 'AU')->paginate(5, page: 1);
 
@@ -135,14 +107,8 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
         $this->assertFalse($paginator->hasMorePages(), 'An empty result must have no more pages');
     }
 
-    /**
-     * Scenario: Custom page name for query-string key.
-     *
-     * Given 10 users
-     * When  I paginate using pageName='p' and explicit page 2
-     * Then  the paginator url contains 'p=' parameter.
-     */
-    public function test_paginate_uses_custom_page_name(): void
+    #[Test]
+    public function paginate_uses_custom_page_name(): void
     {
         $paginator = $this->builder()->orderBy('id')->paginate(3, pageName: 'p', page: 2);
 
@@ -153,14 +119,8 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
     // simplePaginate() — Paginator (no total count)
     // =========================================================================
 
-    /**
-     * Scenario: Simple pagination on the first page.
-     *
-     * Given 10 users
-     * When  I call simplePaginate(3, page: 1)
-     * Then  I receive 3 items and there are more pages.
-     */
-    public function test_simple_paginate_returns_items_with_has_more_pages(): void
+    #[Test]
+    public function simple_paginate_returns_items_with_has_more_pages(): void
     {
         $paginator = $this->builder()->orderBy('id')->simplePaginate(3, page: 1);
 
@@ -169,14 +129,8 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
         $this->assertTrue($paginator->hasMorePages(), 'hasMorePages() must be true when more users follow');
     }
 
-    /**
-     * Scenario: Simple pagination on the last page.
-     *
-     * Given 10 users
-     * When  I call simplePaginate(3, page: 4)
-     * Then  I receive 1 item and there are no more pages.
-     */
-    public function test_simple_paginate_on_last_page_has_no_more_pages(): void
+    #[Test]
+    public function simple_paginate_on_last_page_has_no_more_pages(): void
     {
         $paginator = $this->builder()->orderBy('id')->simplePaginate(3, page: 4);
 
@@ -184,14 +138,8 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
         $this->assertFalse($paginator->hasMorePages(), 'hasMorePages() must be false on the last page');
     }
 
-    /**
-     * Scenario: Simple pagination with an exact multiple of perPage.
-     *
-     * Given 10 users
-     * When  I call simplePaginate(5, page: 2)
-     * Then  I get 5 items and no more pages (exactly fills the page).
-     */
-    public function test_simple_paginate_exact_page_boundary(): void
+    #[Test]
+    public function simple_paginate_exact_page_boundary(): void
     {
         $paginator = $this->builder()->orderBy('id')->simplePaginate(5, page: 2);
 
@@ -199,14 +147,8 @@ class ReferenceQueryBuilderPaginationTest extends TestCase
         $this->assertFalse($paginator->hasMorePages(), 'hasMorePages() must be false when the last page is exactly full');
     }
 
-    /**
-     * Scenario: Simple pagination on an empty result set.
-     *
-     * Given 0 users matching country=AU
-     * When  I call simplePaginate
-     * Then  items are empty and there are no more pages.
-     */
-    public function test_simple_paginate_on_empty_result_set(): void
+    #[Test]
+    public function simple_paginate_on_empty_result_set(): void
     {
         $paginator = $this->builder()->where('country', 'AU')->simplePaginate(5, page: 1);
 

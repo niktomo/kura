@@ -6,6 +6,7 @@ namespace Kura\Tests\Unit\Support;
 
 use Kura\Support\CompositeKey;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class CompositeKeyTest extends TestCase
@@ -26,8 +27,9 @@ final class CompositeKeyTest extends TestCase
      * @param  list<mixed>  $first
      * @param  list<mixed>  $second
      */
+    #[Test]
     #[DataProvider('differentValueLists')]
-    public function test_different_value_lists_never_share_a_key(array $first, array $second): void
+    public function different_value_lists_never_share_a_key(array $first, array $second): void
     {
         // Act
         $firstKey = CompositeKey::of($first);
@@ -37,7 +39,8 @@ final class CompositeKeyTest extends TestCase
         $this->assertNotSame($firstKey, $secondKey, 'Different value lists must give different keys');
     }
 
-    public function test_values_without_separator_or_backslash_keep_the_joined_form(): void
+    #[Test]
+    public function values_without_separator_or_backslash_keep_the_joined_form(): void
     {
         // Act
         $key = CompositeKey::of(['JP', 1, 2.5]);

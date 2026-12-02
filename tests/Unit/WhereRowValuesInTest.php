@@ -11,14 +11,12 @@ use Kura\ReferenceQueryBuilder;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Feature: ROW constructor IN — (col1, col2) IN ((v1, v2), ...)
- *
- * Given records cached in APCu,
- * When querying with whereRowValuesIn() (multi-column tuple match),
- * Then only records matching the specified column-value tuples should be returned.
+ * whereRowValuesIn() — (col1, col2) IN ((v1, v2), ...) returns only records whose
+ * column values match one of the tuples.
  *
  * This is a Kura extension equivalent to MySQL's ROW constructor syntax:
  *   SELECT * FROM t WHERE (col1, col2) IN ((v1a, v2a), (v1b, v2b))
@@ -68,23 +66,25 @@ class WhereRowValuesInTest extends TestCase
     // Basic whereRowValuesIn
     // =========================================================================
 
-    public function test_matches_exact_tuples(): void
+    #[Test]
+    public function matches_exact_tuples(): void
     {
-        // Given: cart records with (user_id, item_id) combinations
+        // Arrange: cart records with (user_id, item_id) combinations
         $builder = $this->buildAndQuery();
 
-        // When: WHERE (user_id, item_id) IN ((1, 10), (2, 20))
+        // Act: WHERE (user_id, item_id) IN ((1, 10), (2, 20))
         $result = $builder
             ->whereRowValuesIn(['user_id', 'item_id'], [[1, 10], [2, 20]])
             ->get();
 
-        // Then: records 1 (user=1, item=10) and 4 (user=2, item=20)
+        // Assert: records 1 (user=1, item=10) and 4 (user=2, item=20)
         $ids = array_column($result, 'id');
         sort($ids);
         $this->assertSame([1, 4], $ids, 'Should match only records where both columns match a tuple');
     }
 
-    public function test_single_tuple(): void
+    #[Test]
+    public function single_tuple(): void
     {
         $builder = $this->buildAndQuery();
 
@@ -96,7 +96,8 @@ class WhereRowValuesInTest extends TestCase
         $this->assertSame(5, $result[0]['id'], 'Should match user=3, item=30');
     }
 
-    public function test_no_matching_tuples(): void
+    #[Test]
+    public function no_matching_tuples(): void
     {
         $builder = $this->buildAndQuery();
 
@@ -107,7 +108,8 @@ class WhereRowValuesInTest extends TestCase
         $this->assertSame([], $result, 'Non-matching tuples should return empty');
     }
 
-    public function test_empty_tuples(): void
+    #[Test]
+    public function empty_tuples(): void
     {
         $builder = $this->buildAndQuery();
 
@@ -118,7 +120,8 @@ class WhereRowValuesInTest extends TestCase
         $this->assertSame([], $result, 'Empty tuples list should return empty');
     }
 
-    public function test_all_records_match(): void
+    #[Test]
+    public function all_records_match(): void
     {
         $builder = $this->buildAndQuery();
 
@@ -135,22 +138,24 @@ class WhereRowValuesInTest extends TestCase
     // whereRowValuesNotIn
     // =========================================================================
 
-    public function test_not_in_excludes_matching_tuples(): void
+    #[Test]
+    public function not_in_excludes_matching_tuples(): void
     {
         $builder = $this->buildAndQuery();
 
-        // When: WHERE (user_id, item_id) NOT IN ((1, 10), (2, 20))
+        // Act: WHERE (user_id, item_id) NOT IN ((1, 10), (2, 20))
         $result = $builder
             ->whereRowValuesNotIn(['user_id', 'item_id'], [[1, 10], [2, 20]])
             ->get();
 
-        // Then: records 2, 3, 5 (everything except records 1 and 4)
+        // Assert: records 2, 3, 5 (everything except records 1 and 4)
         $ids = array_column($result, 'id');
         sort($ids);
         $this->assertSame([2, 3, 5], $ids, 'NOT IN should exclude matching tuples');
     }
 
-    public function test_not_in_with_no_matches_returns_all(): void
+    #[Test]
+    public function not_in_with_no_matches_returns_all(): void
     {
         $builder = $this->buildAndQuery();
 
@@ -165,7 +170,8 @@ class WhereRowValuesInTest extends TestCase
     // OR variants
     // =========================================================================
 
-    public function test_or_where_row_values_in(): void
+    #[Test]
+    public function or_where_row_values_in(): void
     {
         $builder = $this->buildAndQuery();
 
@@ -180,7 +186,8 @@ class WhereRowValuesInTest extends TestCase
         $this->assertSame([1, 5], $ids, 'OR variant should union conditions');
     }
 
-    public function test_or_where_row_values_not_in(): void
+    #[Test]
+    public function or_where_row_values_not_in(): void
     {
         $builder = $this->buildAndQuery();
 
@@ -203,7 +210,8 @@ class WhereRowValuesInTest extends TestCase
     // Combined with other WHERE conditions
     // =========================================================================
 
-    public function test_combined_with_where(): void
+    #[Test]
+    public function combined_with_where(): void
     {
         $builder = $this->buildAndQuery();
 
@@ -224,9 +232,10 @@ class WhereRowValuesInTest extends TestCase
     // NULL handling (DB semantics)
     // =========================================================================
 
-    public function test_null_column_value_never_matches(): void
+    #[Test]
+    public function null_column_value_never_matches(): void
     {
-        // Given: records with NULL values
+        // Arrange: records with NULL values
         $this->records = [
             ['id' => 1, 'user_id' => 1, 'item_id' => 10, 'qty' => 1],
             ['id' => 2, 'user_id' => null, 'item_id' => 10, 'qty' => 1],
@@ -244,9 +253,10 @@ class WhereRowValuesInTest extends TestCase
         $this->assertSame(1, $result[0]['id'], 'Record with all non-null matching values');
     }
 
-    public function test_null_column_value_not_in_returns_false(): void
+    #[Test]
+    public function null_column_value_not_in_returns_false(): void
     {
-        // Given: record with NULL user_id
+        // Arrange: record with NULL user_id
         $this->records = [
             ['id' => 1, 'user_id' => null, 'item_id' => 10, 'qty' => 1],
             ['id' => 2, 'user_id' => 1, 'item_id' => 10, 'qty' => 1],
@@ -267,7 +277,8 @@ class WhereRowValuesInTest extends TestCase
     // Three-column tuples
     // =========================================================================
 
-    public function test_three_column_tuples(): void
+    #[Test]
+    public function three_column_tuples(): void
     {
         $builder = $this->buildAndQuery();
 
@@ -297,8 +308,9 @@ class WhereRowValuesInTest extends TestCase
     /**
      * @param  \Closure(ReferenceQueryBuilder): list<array<string, mixed>>  $execute
      */
+    #[Test]
     #[DataProvider('executions')]
-    public function test_a_value_containing_the_separator_matches_only_its_own_tuple(\Closure $execute): void
+    public function a_value_containing_the_separator_matches_only_its_own_tuple(\Closure $execute): void
     {
         // Arrange — ('x|y', 'z') and ('x', 'y|z') would both read "x|y|z" if the values were joined with '|'
         $this->records = [
@@ -331,8 +343,9 @@ class WhereRowValuesInTest extends TestCase
     /**
      * @param  list<array<string, mixed>>  $wheres
      */
+    #[Test]
     #[DataProvider('conditionsOnBothColumns')]
-    public function test_a_composite_index_returns_only_the_exact_candidates_for_values_containing_the_separator(array $wheres): void
+    public function a_composite_index_returns_only_the_exact_candidates_for_values_containing_the_separator(array $wheres): void
     {
         // Arrange — composite index on (user_id, item_id) built from values that contain '|'
         $repo = new CacheRepository(
@@ -362,9 +375,10 @@ class WhereRowValuesInTest extends TestCase
     // Composite index acceleration
     // =========================================================================
 
-    public function test_composite_index_accelerates_lookup(): void
+    #[Test]
+    public function composite_index_accelerates_lookup(): void
     {
-        // Given: composite index on (user_id, item_id)
+        // Arrange: composite index on (user_id, item_id)
         $loader = new InMemoryLoader(
             records: $this->records,
             columns: ['id' => 'int', 'user_id' => 'int', 'item_id' => 'int', 'qty' => 'int'],
@@ -388,18 +402,19 @@ class WhereRowValuesInTest extends TestCase
             processor: $processor,
         );
 
-        // When: querying with whereRowValuesIn matching the composite index
+        // Act: querying with whereRowValuesIn matching the composite index
         $result = $builder
             ->whereRowValuesIn(['user_id', 'item_id'], [[1, 10], [2, 20]])
             ->get();
 
-        // Then: same result, but resolved via composite index (O(n) lookups)
+        // Assert: same result, but resolved via composite index (O(n) lookups)
         $ids = array_column($result, 'id');
         sort($ids);
         $this->assertSame([1, 4], $ids, 'Composite index should produce same results as full scan');
     }
 
-    public function test_composite_index_with_no_matching_tuples(): void
+    #[Test]
+    public function composite_index_with_no_matching_tuples(): void
     {
         $loader = new InMemoryLoader(
             records: $this->records,
@@ -431,7 +446,8 @@ class WhereRowValuesInTest extends TestCase
         $this->assertSame([], $result, 'Composite index with no matches should return empty');
     }
 
-    public function test_not_in_falls_back_to_full_scan_even_with_index(): void
+    #[Test]
+    public function not_in_falls_back_to_full_scan_even_with_index(): void
     {
         // NOT IN cannot use composite index — should still produce correct results via full scan
         $loader = new InMemoryLoader(

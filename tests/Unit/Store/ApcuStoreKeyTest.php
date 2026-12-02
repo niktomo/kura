@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kura\Tests\Unit\Store;
 
 use Kura\Store\ApcuStore;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -20,7 +21,8 @@ class ApcuStoreKeyTest extends TestCase
         $this->store = new ApcuStore(prefix: 'kura');
     }
 
-    public function test_ids_key(): void
+    #[Test]
+    public function ids_key(): void
     {
         $this->assertSame(
             'kura:users:v1:pks',
@@ -29,7 +31,8 @@ class ApcuStoreKeyTest extends TestCase
         );
     }
 
-    public function test_record_key_with_integer_id(): void
+    #[Test]
+    public function record_key_with_integer_id(): void
     {
         $this->assertSame(
             'kura:users:v1:record:1',
@@ -38,7 +41,8 @@ class ApcuStoreKeyTest extends TestCase
         );
     }
 
-    public function test_record_key_with_string_id(): void
+    #[Test]
+    public function record_key_with_string_id(): void
     {
         $this->assertSame(
             'kura:users:v1:record:abc',
@@ -47,7 +51,8 @@ class ApcuStoreKeyTest extends TestCase
         );
     }
 
-    public function test_index_key_single_column(): void
+    #[Test]
+    public function index_key_single_column(): void
     {
         $this->assertSame(
             'kura:users:v1:idx:status',
@@ -56,7 +61,8 @@ class ApcuStoreKeyTest extends TestCase
         );
     }
 
-    public function test_lock_key_has_no_version(): void
+    #[Test]
+    public function lock_key_has_no_version(): void
     {
         $this->assertSame(
             'kura:users:lock',

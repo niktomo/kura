@@ -8,6 +8,7 @@ use Kura\CacheRepository;
 use Kura\ReferenceQueryBuilder;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class ReferenceQueryBuilderOrderLimitTest extends TestCase
@@ -48,7 +49,8 @@ class ReferenceQueryBuilderOrderLimitTest extends TestCase
     // orderBy
     // -------------------------------------------------------------------------
 
-    public function test_order_by_asc(): void
+    #[Test]
+    public function order_by_asc(): void
     {
         $results = $this->builder()->orderBy('age')->get();
 
@@ -56,7 +58,8 @@ class ReferenceQueryBuilderOrderLimitTest extends TestCase
         $this->assertSame([25, 25, 28, 30, 35], $ages, 'orderBy age asc should sort ages ascending');
     }
 
-    public function test_order_by_desc(): void
+    #[Test]
+    public function order_by_desc(): void
     {
         $results = $this->builder()->orderBy('age', 'desc')->get();
 
@@ -64,7 +67,8 @@ class ReferenceQueryBuilderOrderLimitTest extends TestCase
         $this->assertSame([35, 30, 28, 25, 25], $ages, 'orderBy age desc should sort ages descending');
     }
 
-    public function test_order_by_desc_shorthand(): void
+    #[Test]
+    public function order_by_desc_shorthand(): void
     {
         $results = $this->builder()->orderByDesc('age')->get();
 
@@ -72,7 +76,8 @@ class ReferenceQueryBuilderOrderLimitTest extends TestCase
         $this->assertSame([35, 30, 28, 25, 25], $ages, 'orderByDesc should sort ages descending');
     }
 
-    public function test_order_by_string_column(): void
+    #[Test]
+    public function order_by_string_column(): void
     {
         $results = $this->builder()->orderBy('name')->get();
 
@@ -84,7 +89,8 @@ class ReferenceQueryBuilderOrderLimitTest extends TestCase
         );
     }
 
-    public function test_order_by_multiple_columns(): void
+    #[Test]
+    public function order_by_multiple_columns(): void
     {
         $results = $this->builder()
             ->orderBy('age')
@@ -99,14 +105,16 @@ class ReferenceQueryBuilderOrderLimitTest extends TestCase
     // limit / take
     // -------------------------------------------------------------------------
 
-    public function test_limit_restricts_result_count(): void
+    #[Test]
+    public function limit_restricts_result_count(): void
     {
         $results = $this->builder()->limit(2)->get();
 
         $this->assertCount(2, $results, 'limit(2) should return exactly 2 records');
     }
 
-    public function test_take_is_alias_for_limit(): void
+    #[Test]
+    public function take_is_alias_for_limit(): void
     {
         $results = $this->builder()->take(3)->get();
 
@@ -117,7 +125,8 @@ class ReferenceQueryBuilderOrderLimitTest extends TestCase
     // offset / skip
     // -------------------------------------------------------------------------
 
-    public function test_offset_skips_records(): void
+    #[Test]
+    public function offset_skips_records(): void
     {
         $all = $this->builder()->get();
         $offset = $this->builder()->offset(2)->get();
@@ -129,7 +138,8 @@ class ReferenceQueryBuilderOrderLimitTest extends TestCase
         );
     }
 
-    public function test_skip_is_alias_for_offset(): void
+    #[Test]
+    public function skip_is_alias_for_offset(): void
     {
         $all = $this->builder()->get();
         $skipped = $this->builder()->skip(1)->get();
@@ -145,7 +155,8 @@ class ReferenceQueryBuilderOrderLimitTest extends TestCase
     // limit + offset combined
     // -------------------------------------------------------------------------
 
-    public function test_limit_and_offset_combined(): void
+    #[Test]
+    public function limit_and_offset_combined(): void
     {
         $results = $this->builder()->offset(1)->limit(2)->get();
 
@@ -158,7 +169,8 @@ class ReferenceQueryBuilderOrderLimitTest extends TestCase
     // where + orderBy + limit combined
     // -------------------------------------------------------------------------
 
-    public function test_where_with_order_and_limit(): void
+    #[Test]
+    public function where_with_order_and_limit(): void
     {
         $results = $this->builder()
             ->where('status', 'active')

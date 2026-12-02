@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kura\Tests\Unit\Store;
 
 use Kura\Store\ArrayStore;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class ArrayStoreTest extends TestCase
@@ -23,7 +24,8 @@ class ArrayStoreTest extends TestCase
     // IDs
     // -------------------------------------------------------------------------
 
-    public function test_get_ids_returns_false_when_not_stored(): void
+    #[Test]
+    public function get_ids_returns_false_when_not_stored(): void
     {
         $this->assertFalse(
             $this->store->getPks('users', $this->version),
@@ -31,7 +33,8 @@ class ArrayStoreTest extends TestCase
         );
     }
 
-    public function test_get_ids_returns_stored_ids(): void
+    #[Test]
+    public function get_ids_returns_stored_ids(): void
     {
         $ids = [1, 2, 3];
         $this->store->putPks('users', $this->version, $ids, 3600);
@@ -43,7 +46,8 @@ class ArrayStoreTest extends TestCase
         );
     }
 
-    public function test_ids_are_isolated_per_table(): void
+    #[Test]
+    public function ids_are_isolated_per_table(): void
     {
         $this->store->putPks('users', $this->version, [1, 2], 3600);
         $this->store->putPks('products', $this->version, [10, 20], 3600);
@@ -64,7 +68,8 @@ class ArrayStoreTest extends TestCase
     // Records
     // -------------------------------------------------------------------------
 
-    public function test_get_record_returns_false_when_not_stored(): void
+    #[Test]
+    public function get_record_returns_false_when_not_stored(): void
     {
         $this->assertFalse(
             $this->store->getRecord('users', $this->version, 1),
@@ -72,7 +77,8 @@ class ArrayStoreTest extends TestCase
         );
     }
 
-    public function test_get_record_returns_stored_record(): void
+    #[Test]
+    public function get_record_returns_stored_record(): void
     {
         $record = ['id' => 1, 'name' => 'Alice'];
         $this->store->putRecord('users', $this->version, 1, $record, 3600);
@@ -84,7 +90,8 @@ class ArrayStoreTest extends TestCase
         );
     }
 
-    public function test_records_are_isolated_per_table(): void
+    #[Test]
+    public function records_are_isolated_per_table(): void
     {
         $this->store->putRecord('users', $this->version, 1, ['id' => 1, 'name' => 'Alice'], 3600);
         $this->store->putRecord('products', $this->version, 1, ['id' => 1, 'name' => 'Widget'], 3600);
@@ -105,7 +112,8 @@ class ArrayStoreTest extends TestCase
     // Index
     // -------------------------------------------------------------------------
 
-    public function test_get_index_returns_false_when_not_stored(): void
+    #[Test]
+    public function get_index_returns_false_when_not_stored(): void
     {
         $this->assertFalse(
             $this->store->getIndex('users', $this->version, 'status'),
@@ -113,7 +121,8 @@ class ArrayStoreTest extends TestCase
         );
     }
 
-    public function test_get_index_returns_stored_entries(): void
+    #[Test]
+    public function get_index_returns_stored_entries(): void
     {
         $entries = [['active', [1, 2, 3]], ['inactive', [4]]];
         $this->store->putIndex('users', $this->version, 'status', $entries, 3600);
@@ -129,7 +138,8 @@ class ArrayStoreTest extends TestCase
     // Lock
     // -------------------------------------------------------------------------
 
-    public function test_is_locked_returns_false_when_not_locked(): void
+    #[Test]
+    public function is_locked_returns_false_when_not_locked(): void
     {
         $this->assertFalse(
             $this->store->isLocked('users'),
@@ -137,7 +147,8 @@ class ArrayStoreTest extends TestCase
         );
     }
 
-    public function test_acquire_lock_returns_true_on_first_call(): void
+    #[Test]
+    public function acquire_lock_returns_true_on_first_call(): void
     {
         $this->assertTrue(
             $this->store->acquireLock('users', 30),
@@ -145,7 +156,8 @@ class ArrayStoreTest extends TestCase
         );
     }
 
-    public function test_acquire_lock_returns_false_when_already_locked(): void
+    #[Test]
+    public function acquire_lock_returns_false_when_already_locked(): void
     {
         $this->store->acquireLock('users', 30);
 
@@ -155,7 +167,8 @@ class ArrayStoreTest extends TestCase
         );
     }
 
-    public function test_is_locked_returns_true_after_acquire(): void
+    #[Test]
+    public function is_locked_returns_true_after_acquire(): void
     {
         $this->store->acquireLock('users', 30);
 
@@ -165,7 +178,8 @@ class ArrayStoreTest extends TestCase
         );
     }
 
-    public function test_release_lock_allows_reacquire(): void
+    #[Test]
+    public function release_lock_allows_reacquire(): void
     {
         $this->store->acquireLock('users', 30);
         $this->store->releaseLock('users');
@@ -180,7 +194,8 @@ class ArrayStoreTest extends TestCase
     // Flush
     // -------------------------------------------------------------------------
 
-    public function test_flush_removes_all_data_for_table_and_version(): void
+    #[Test]
+    public function flush_removes_all_data_for_table_and_version(): void
     {
         $this->store->putPks('users', $this->version, [1, 2], 3600);
         $this->store->putRecord('users', $this->version, 1, ['id' => 1], 3600);
@@ -203,7 +218,8 @@ class ArrayStoreTest extends TestCase
         );
     }
 
-    public function test_flush_does_not_affect_other_tables(): void
+    #[Test]
+    public function flush_does_not_affect_other_tables(): void
     {
         $this->store->putPks('users', $this->version, [1], 3600);
         $this->store->putPks('products', $this->version, [10], 3600);
@@ -217,7 +233,8 @@ class ArrayStoreTest extends TestCase
         );
     }
 
-    public function test_flush_does_not_affect_other_versions(): void
+    #[Test]
+    public function flush_does_not_affect_other_versions(): void
     {
         $this->store->putPks('users', 'v1', [1], 3600);
         $this->store->putPks('users', 'v2', [2], 3600);

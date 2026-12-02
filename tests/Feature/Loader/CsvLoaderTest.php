@@ -7,6 +7,7 @@ namespace Kura\Tests\Feature\Loader;
 use Kura\Contracts\VersionResolverInterface;
 use Kura\Loader\CsvLoader;
 use Kura\Loader\StaticVersionResolver;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
 
@@ -110,9 +111,10 @@ class CsvLoaderTest extends TestCase
     // Version filtering
     // =========================================================================
 
-    public function test_loads_rows_matching_active_version(): void
+    #[Test]
+    public function loads_rows_matching_active_version(): void
     {
-        // Arrange
+        // Given
         $this->writeYaml($this->tmpDir.'/products/table.yaml', [
             'columns' => ['id' => 'int', 'name' => 'string', 'version' => 'string'],
         ]);
@@ -130,17 +132,18 @@ class CsvLoaderTest extends TestCase
             resolver: $this->makeResolver('v2.0.0'),
         );
 
-        // Act
+        // When
         $records = iterator_to_array($loader->load(), false);
 
-        // Assert — past + current loaded, future skipped
+        // Then — past + current loaded, future skipped
         $names = array_column($records, 'name');
         $this->assertSame(['Alpha', 'Beta'], $names, 'Rows of past and current versions must be loaded and future ones skipped');
     }
 
-    public function test_null_version_rows_are_always_loaded(): void
+    #[Test]
+    public function null_version_rows_are_always_loaded(): void
     {
-        // Arrange
+        // Given
         $this->writeYaml($this->tmpDir.'/products/table.yaml', [
             'columns' => ['id' => 'int', 'name' => 'string', 'version' => 'string'],
         ]);
@@ -159,17 +162,18 @@ class CsvLoaderTest extends TestCase
             resolver: $this->makeResolver('v1.0.0'),
         );
 
-        // Act
+        // When
         $records = iterator_to_array($loader->load(), false);
 
-        // Assert — null rows + current loaded; future skipped
+        // Then — null rows + current loaded; future skipped
         $names = array_column($records, 'name');
         $this->assertSame(['Shared A', 'Shared B', 'Versioned'], $names, 'Rows without a version must be loaded along with those of the active version');
     }
 
-    public function test_active_version_is_the_latest_activated_one(): void
+    #[Test]
+    public function active_version_is_the_latest_activated_one(): void
     {
-        // Arrange — v1.1.0 is the active version
+        // Given — v1.1.0 is the active version
         $this->writeYaml($this->tmpDir.'/products/table.yaml', [
             'columns' => ['id' => 'int', 'name' => 'string', 'version' => 'string'],
         ]);
@@ -187,10 +191,10 @@ class CsvLoaderTest extends TestCase
             resolver: $this->makeResolver('v1.1.0'),
         );
 
-        // Act
+        // When
         $records = iterator_to_array($loader->load(), false);
 
-        // Assert — v1.0.0 (past) + v1.1.0 (current) loaded
+        // Then — v1.0.0 (past) + v1.1.0 (current) loaded
         $names = array_column($records, 'name');
         $this->assertSame(['Old Widget', 'New Widget'], $names, 'Rows up to the latest activated version must be loaded');
     }
@@ -199,9 +203,10 @@ class CsvLoaderTest extends TestCase
     // Type casting
     // =========================================================================
 
-    public function test_casts_types_according_to_defines(): void
+    #[Test]
+    public function casts_types_according_to_defines(): void
     {
-        // Arrange
+        // Given
         $this->writeVersionsCsv([
             ['id' => 1, 'version' => 'v1.0.0', 'activated_at' => '2024-01-01 00:00:00'],
         ]);
@@ -224,19 +229,20 @@ class CsvLoaderTest extends TestCase
             resolver: $this->makeResolver('v1.0.0'),
         );
 
-        // Act
+        // When
         $record = iterator_to_array($loader->load(), false)[0];
 
-        // Assert
+        // Then
         $this->assertSame(1, $record['id'], 'An int column must be cast to int');
         $this->assertSame(9.99, $record['price'], 'A float column must be cast to float');
         $this->assertTrue($record['active'], 'A bool column must be cast to bool');
         $this->assertSame('Widget', $record['name'], 'A string column must stay a string');
     }
 
-    public function test_empty_field_becomes_null(): void
+    #[Test]
+    public function empty_field_becomes_null(): void
     {
-        // Arrange
+        // Given
         $this->writeVersionsCsv([
             ['id' => 1, 'version' => 'v1.0.0', 'activated_at' => '2024-01-01 00:00:00'],
         ]);
@@ -253,10 +259,10 @@ class CsvLoaderTest extends TestCase
             resolver: $this->makeResolver('v1.0.0'),
         );
 
-        // Act
+        // When
         $record = iterator_to_array($loader->load(), false)[0];
 
-        // Assert
+        // Then
         $this->assertNull($record['note'], 'Empty CSV field should become null');
     }
 
@@ -264,9 +270,10 @@ class CsvLoaderTest extends TestCase
     // Edge cases
     // =========================================================================
 
-    public function test_yields_nothing_when_no_version_is_active(): void
+    #[Test]
+    public function yields_nothing_when_no_version_is_active(): void
     {
-        // Arrange — version starts in the future
+        // Given — version starts in the future
         $this->writeVersionsCsv([
             ['id' => 1, 'version' => 'v1.0.0', 'activated_at' => '2025-01-01 00:00:00'],
         ]);
@@ -279,13 +286,14 @@ class CsvLoaderTest extends TestCase
             resolver: $this->makeResolver(null),
         );
 
-        // Act / Assert
+        // When / Then
         $this->assertCount(0, iterator_to_array($loader->load(), false), 'Nothing must be loaded when no version is active');
     }
 
-    public function test_yields_nothing_when_data_csv_is_missing(): void
+    #[Test]
+    public function yields_nothing_when_data_csv_is_missing(): void
     {
-        // Arrange — version resolved but data.csv does not exist
+        // Given — version resolved but data.csv does not exist
         $this->writeVersionsCsv([
             ['id' => 1, 'version' => 'v1.0.0', 'activated_at' => '2024-01-01 00:00:00'],
         ]);
@@ -299,13 +307,14 @@ class CsvLoaderTest extends TestCase
             resolver: $this->makeResolver('v1.0.0'),
         );
 
-        // Act / Assert
+        // When / Then
         $this->assertCount(0, iterator_to_array($loader->load(), false), 'Nothing must be loaded when data.csv is missing');
     }
 
-    public function test_yields_nothing_when_version_column_is_absent(): void
+    #[Test]
+    public function yields_nothing_when_version_column_is_absent(): void
     {
-        // Arrange — data.csv has no version column
+        // Given — data.csv has no version column
         $this->writeVersionsCsv([
             ['id' => 1, 'version' => 'v1.0.0', 'activated_at' => '2024-01-01 00:00:00'],
         ]);
@@ -322,7 +331,7 @@ class CsvLoaderTest extends TestCase
             resolver: $this->makeResolver('v1.0.0'),
         );
 
-        // Act / Assert — version column required
+        // When / Then — version column required
         $this->assertCount(0, iterator_to_array($loader->load(), false), 'Nothing must be loaded when data.csv has no version column');
     }
 
@@ -330,9 +339,10 @@ class CsvLoaderTest extends TestCase
     // indexes()
     // =========================================================================
 
-    public function test_indexes_loads_from_table_yaml(): void
+    #[Test]
+    public function indexes_loads_from_table_yaml(): void
     {
-        // Arrange
+        // Given
         $this->writeVersionsCsv([
             ['id' => 1, 'version' => 'v1.0.0', 'activated_at' => '2024-01-01 00:00:00'],
         ]);
@@ -349,19 +359,20 @@ class CsvLoaderTest extends TestCase
             resolver: $this->makeResolver('v1.0.0'),
         );
 
-        // Act
+        // When
         $indexes = $loader->indexes();
 
-        // Assert — both indexes loaded from table.yaml
+        // Then — both indexes loaded from table.yaml
         $this->assertCount(2, $indexes, 'indexes() should return 2 definitions from table.yaml');
         $this->assertSame(['name'], $indexes[0]['columns'], 'First index should be on name column');
         $this->assertFalse($indexes[0]['unique'], 'name index should not be unique');
         $this->assertSame(['code'], $indexes[1]['columns'], 'Second index should be on code column');
     }
 
-    public function test_indexes_yaml_with_composite_columns(): void
+    #[Test]
+    public function indexes_yaml_with_composite_columns(): void
     {
-        // Arrange
+        // Given
         $this->writeVersionsCsv([
             ['id' => 1, 'version' => 'v1.0.0', 'activated_at' => '2024-01-01 00:00:00'],
         ]);
@@ -377,10 +388,10 @@ class CsvLoaderTest extends TestCase
             resolver: $this->makeResolver('v1.0.0'),
         );
 
-        // Act
+        // When
         $indexes = $loader->indexes();
 
-        // Assert — composite index columns are read as list
+        // Then — composite index columns are read as list
         $this->assertCount(1, $indexes, 'Should have one composite index');
         $this->assertSame(
             ['country', 'type'],
@@ -390,9 +401,10 @@ class CsvLoaderTest extends TestCase
         $this->assertFalse($indexes[0]['unique'], 'Composite index should not be unique');
     }
 
-    public function test_indexes_yaml_with_unique_index(): void
+    #[Test]
+    public function indexes_yaml_with_unique_index(): void
     {
-        // Arrange
+        // Given
         $this->writeVersionsCsv([
             ['id' => 1, 'version' => 'v1.0.0', 'activated_at' => '2024-01-01 00:00:00'],
         ]);
@@ -408,17 +420,18 @@ class CsvLoaderTest extends TestCase
             resolver: $this->makeResolver('v1.0.0'),
         );
 
-        // Act
+        // When
         $indexes = $loader->indexes();
 
-        // Assert — unique=true is correctly parsed
+        // Then — unique=true is correctly parsed
         $this->assertCount(1, $indexes, 'Should have one unique index');
         $this->assertTrue($indexes[0]['unique'], 'unique: true in YAML should result in unique:true');
     }
 
-    public function test_indexes_returns_empty_when_no_yaml(): void
+    #[Test]
+    public function indexes_returns_empty_when_no_yaml(): void
     {
-        // Arrange — no table.yaml in directory
+        // Given — no table.yaml in directory
         $this->writeVersionsCsv([
             ['id' => 1, 'version' => 'v1.0.0', 'activated_at' => '2024-01-01 00:00:00'],
         ]);
@@ -429,16 +442,17 @@ class CsvLoaderTest extends TestCase
             resolver: $this->makeResolver('v1.0.0'),
         );
 
-        // Act
+        // When
         $indexes = $loader->indexes();
 
-        // Assert
+        // Then
         $this->assertSame([], $indexes, 'indexes() should return empty array when table.yaml is absent');
     }
 
-    public function test_indexes_yaml_is_read_only_once_per_instance(): void
+    #[Test]
+    public function indexes_yaml_is_read_only_once_per_instance(): void
     {
-        // Arrange
+        // Given
         $this->writeVersionsCsv([
             ['id' => 1, 'version' => 'v1.0.0', 'activated_at' => '2024-01-01 00:00:00'],
         ]);
@@ -454,7 +468,7 @@ class CsvLoaderTest extends TestCase
             resolver: $this->makeResolver('v1.0.0'),
         );
 
-        // Act — call twice, then overwrite the file to verify result is cached
+        // When — call twice, then overwrite the file to verify result is cached
         $first = $loader->indexes();
         $this->writeYaml($this->tmpDir.'/products/table.yaml', [
             'columns' => ['id' => 'int', 'modified' => 'string'],
@@ -464,7 +478,7 @@ class CsvLoaderTest extends TestCase
         ]);
         $second = $loader->indexes();
 
-        // Assert — second call returns cached result, not re-read from disk
+        // Then — second call returns cached result, not re-read from disk
         $this->assertSame(
             $first,
             $second,
@@ -477,9 +491,10 @@ class CsvLoaderTest extends TestCase
     // primaryKey()
     // =========================================================================
 
-    public function test_primary_key_defaults_to_id_when_not_specified(): void
+    #[Test]
+    public function primary_key_defaults_to_id_when_not_specified(): void
     {
-        // Arrange — table.yaml without primary_key field
+        // Given — table.yaml without primary_key field
         $this->writeYaml($this->tmpDir.'/products/table.yaml', [
             'columns' => ['id' => 'int', 'name' => 'string'],
         ]);
@@ -489,13 +504,14 @@ class CsvLoaderTest extends TestCase
             resolver: $this->makeResolver('v1.0.0'),
         );
 
-        // Act / Assert
+        // When / Then
         $this->assertSame('id', $loader->primaryKey(), 'primaryKey() should default to "id" when not specified in table.yaml');
     }
 
-    public function test_primary_key_reads_from_table_yaml(): void
+    #[Test]
+    public function primary_key_reads_from_table_yaml(): void
     {
-        // Arrange — table.yaml with explicit primary_key
+        // Given — table.yaml with explicit primary_key
         $this->writeYaml($this->tmpDir.'/products/table.yaml', [
             'primary_key' => 'code',
             'columns' => ['code' => 'string', 'name' => 'string'],
@@ -506,19 +522,20 @@ class CsvLoaderTest extends TestCase
             resolver: $this->makeResolver('v1.0.0'),
         );
 
-        // Act / Assert
+        // When / Then
         $this->assertSame('code', $loader->primaryKey(), 'primaryKey() should return the value from primary_key in table.yaml');
     }
 
-    public function test_primary_key_defaults_to_id_when_no_yaml(): void
+    #[Test]
+    public function primary_key_defaults_to_id_when_no_yaml(): void
     {
-        // Arrange — no table.yaml
+        // Given — no table.yaml
         $loader = new CsvLoader(
             tableDirectory: $this->tmpDir.'/products',
             resolver: $this->makeResolver('v1.0.0'),
         );
 
-        // Act / Assert
+        // When / Then
         $this->assertSame('id', $loader->primaryKey(), 'primaryKey() should default to "id" when table.yaml is absent');
     }
 

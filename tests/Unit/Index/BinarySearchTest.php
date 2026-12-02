@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace Kura\Tests\Unit\Index;
 
 use Kura\Index\BinarySearch;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Feature: Binary search on sorted index entries [[value, [ids]], ...]
- *
- * Given a sorted list of [value, [ids]] pairs,
- * When searching with various operators (=, >, >=, <, <=, BETWEEN),
- * Then the correct IDs should be returned.
+ * Binary search over sorted [[value, [ids]], ...] index entries returns the IDs for
+ * =, >, >=, <, <= and BETWEEN.
  */
 class BinarySearchTest extends TestCase
 {
@@ -38,19 +36,21 @@ class BinarySearchTest extends TestCase
     // Equal (=)
     // =========================================================================
 
-    public function test_equal_finds_exact_match(): void
+    #[Test]
+    public function equal_finds_exact_match(): void
     {
-        // Given a sorted index with value 500 mapping to [6, 9, 15]
+        // Arrange a sorted index with value 500 mapping to [6, 9, 15]
         $entries = self::entries();
 
-        // When searching for value = 500
+        // Act searching for value = 500
         $result = BinarySearch::equal($entries, 500);
 
-        // Then IDs [6, 9, 15] should be returned
+        // Assert IDs [6, 9, 15] should be returned
         $this->assertSame([6, 9, 15], $result, 'Equal search should return IDs for exact value match');
     }
 
-    public function test_equal_returns_empty_for_missing_value(): void
+    #[Test]
+    public function equal_returns_empty_for_missing_value(): void
     {
         $entries = self::entries();
 
@@ -59,14 +59,16 @@ class BinarySearchTest extends TestCase
         $this->assertSame([], $result, 'Equal search should return empty array when value not found');
     }
 
-    public function test_equal_on_empty_entries(): void
+    #[Test]
+    public function equal_on_empty_entries(): void
     {
         $result = BinarySearch::equal([], 100);
 
         $this->assertSame([], $result, 'Equal search on empty entries should return empty array');
     }
 
-    public function test_equal_finds_first_entry(): void
+    #[Test]
+    public function equal_finds_first_entry(): void
     {
         $entries = self::entries();
 
@@ -75,7 +77,8 @@ class BinarySearchTest extends TestCase
         $this->assertSame([3, 7], $result, 'Equal search should find the first entry');
     }
 
-    public function test_equal_finds_last_entry(): void
+    #[Test]
+    public function equal_finds_last_entry(): void
     {
         $entries = self::entries();
 
@@ -88,7 +91,8 @@ class BinarySearchTest extends TestCase
     // Greater than (>)
     // =========================================================================
 
-    public function test_greater_than_returns_ids_after_value(): void
+    #[Test]
+    public function greater_than_returns_ids_after_value(): void
     {
         $entries = self::entries();
 
@@ -99,7 +103,8 @@ class BinarySearchTest extends TestCase
         $this->assertSame([4, 6, 8, 9, 11, 14, 15], $result, 'Greater than should return IDs for values strictly above threshold');
     }
 
-    public function test_greater_than_excludes_equal_value(): void
+    #[Test]
+    public function greater_than_excludes_equal_value(): void
     {
         $entries = self::entries();
 
@@ -110,7 +115,8 @@ class BinarySearchTest extends TestCase
         $this->assertSame([4, 8, 11, 14], $result, 'Greater than should exclude the exact value');
     }
 
-    public function test_greater_than_above_max_returns_empty(): void
+    #[Test]
+    public function greater_than_above_max_returns_empty(): void
     {
         $entries = self::entries();
 
@@ -123,7 +129,8 @@ class BinarySearchTest extends TestCase
     // Greater than or equal (>=)
     // =========================================================================
 
-    public function test_greater_than_or_equal_includes_equal_value(): void
+    #[Test]
+    public function greater_than_or_equal_includes_equal_value(): void
     {
         $entries = self::entries();
 
@@ -138,7 +145,8 @@ class BinarySearchTest extends TestCase
     // Less than (<)
     // =========================================================================
 
-    public function test_less_than_returns_ids_before_value(): void
+    #[Test]
+    public function less_than_returns_ids_before_value(): void
     {
         $entries = self::entries();
 
@@ -149,7 +157,8 @@ class BinarySearchTest extends TestCase
         $this->assertSame([1, 3, 5, 7, 12], $result, 'Less than should return IDs for values strictly below threshold');
     }
 
-    public function test_less_than_excludes_equal_value(): void
+    #[Test]
+    public function less_than_excludes_equal_value(): void
     {
         $entries = self::entries();
 
@@ -160,7 +169,8 @@ class BinarySearchTest extends TestCase
         $this->assertSame([1, 3, 7, 12], $result, 'Less than should exclude the exact value');
     }
 
-    public function test_less_than_below_min_returns_empty(): void
+    #[Test]
+    public function less_than_below_min_returns_empty(): void
     {
         $entries = self::entries();
 
@@ -173,7 +183,8 @@ class BinarySearchTest extends TestCase
     // Less than or equal (<=)
     // =========================================================================
 
-    public function test_less_than_or_equal_includes_equal_value(): void
+    #[Test]
+    public function less_than_or_equal_includes_equal_value(): void
     {
         $entries = self::entries();
 
@@ -188,7 +199,8 @@ class BinarySearchTest extends TestCase
     // Between (BETWEEN min AND max, inclusive)
     // =========================================================================
 
-    public function test_between_returns_ids_in_range(): void
+    #[Test]
+    public function between_returns_ids_in_range(): void
     {
         $entries = self::entries();
 
@@ -199,7 +211,8 @@ class BinarySearchTest extends TestCase
         $this->assertSame([1, 5, 6, 8, 9, 12, 14, 15], $result, 'Between should return IDs for values within inclusive range');
     }
 
-    public function test_between_with_no_match(): void
+    #[Test]
+    public function between_with_no_match(): void
     {
         $entries = self::entries();
 
@@ -209,7 +222,8 @@ class BinarySearchTest extends TestCase
         $this->assertSame([], $result, 'Between should return empty when no values in range');
     }
 
-    public function test_between_single_value_range(): void
+    #[Test]
+    public function between_single_value_range(): void
     {
         $entries = self::entries();
 
@@ -223,7 +237,8 @@ class BinarySearchTest extends TestCase
     // String values
     // =========================================================================
 
-    public function test_equal_with_string_values(): void
+    #[Test]
+    public function equal_with_string_values(): void
     {
         $entries = [
             ['DE', [5, 7]],
@@ -236,7 +251,8 @@ class BinarySearchTest extends TestCase
         $this->assertSame([1, 3, 6], $result, 'Equal search should work with string values');
     }
 
-    public function test_greater_than_with_string_values(): void
+    #[Test]
+    public function greater_than_with_string_values(): void
     {
         $entries = [
             ['DE', [5, 7]],
@@ -254,7 +270,8 @@ class BinarySearchTest extends TestCase
     // Single entry edge case
     // =========================================================================
 
-    public function test_operations_on_single_entry(): void
+    #[Test]
+    public function operations_on_single_entry(): void
     {
         $entries = [[500, [1, 2]]];
 

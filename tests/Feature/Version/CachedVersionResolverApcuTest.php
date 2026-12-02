@@ -8,6 +8,7 @@ use Kura\Contracts\VersionsLoaderInterface;
 use Kura\Tests\Support\FrozenClock;
 use Kura\Version\CachedVersionResolver;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -59,7 +60,8 @@ class CachedVersionResolverApcuTest extends TestCase
         );
     }
 
-    public function test_version_rows_cached_by_one_process_are_used_by_another(): void
+    #[Test]
+    public function version_rows_cached_by_one_process_are_used_by_another(): void
     {
         // Given: 1 つ目のプロセスが v1 を読み込んで APCu に載せた
         $this->resolver([['version' => 'v1', 'activated_at' => '2026-01-01 00:00:00']])->resolve();
@@ -71,7 +73,8 @@ class CachedVersionResolverApcuTest extends TestCase
         $this->assertSame('v1', $version, 'TTL の間は APCu に載ったバージョン行が使われること');
     }
 
-    public function test_malformed_rows_in_apcu_are_ignored_and_reloaded_from_the_source(): void
+    #[Test]
+    public function malformed_rows_in_apcu_are_ignored_and_reloaded_from_the_source(): void
     {
         // Given: 別の形式のデータが同じキーに残っている（例: 古いバージョンの kura が書いたもの）
         apcu_store($this->cacheKey, [['version' => 1]]);

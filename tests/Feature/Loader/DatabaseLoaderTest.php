@@ -14,6 +14,7 @@ use Kura\Store\StoreInterface;
 use Kura\Tests\Support\ProductModel;
 use Kura\Tests\Support\ResolvesApplication;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Yaml\Yaml;
 
 /**
@@ -111,7 +112,8 @@ class DatabaseLoaderTest extends TestCase
     // EloquentLoader
     // =========================================================================
 
-    public function test_eloquent_loader_yields_all_records(): void
+    #[Test]
+    public function eloquent_loader_yields_all_records(): void
     {
         // Given: a products table with 3 records
         $loader = new EloquentLoader(
@@ -128,7 +130,8 @@ class DatabaseLoaderTest extends TestCase
         $this->assertSame('Widget A', $records[0]['name'], 'First record should be Widget A');
     }
 
-    public function test_eloquent_loader_returns_columns_from_table_yaml(): void
+    #[Test]
+    public function eloquent_loader_returns_columns_from_table_yaml(): void
     {
         // Given
         $loader = new EloquentLoader(
@@ -144,7 +147,8 @@ class DatabaseLoaderTest extends TestCase
         );
     }
 
-    public function test_eloquent_loader_returns_indexes_from_table_yaml(): void
+    #[Test]
+    public function eloquent_loader_returns_indexes_from_table_yaml(): void
     {
         // Given
         $this->writeYaml($this->tmpDir.'/products/table.yaml', [
@@ -166,7 +170,8 @@ class DatabaseLoaderTest extends TestCase
         );
     }
 
-    public function test_eloquent_loader_returns_empty_indexes_when_no_indexes_section(): void
+    #[Test]
+    public function eloquent_loader_returns_empty_indexes_when_no_indexes_section(): void
     {
         // Given — table.yaml has no indexes section
         $loader = new EloquentLoader(
@@ -178,7 +183,8 @@ class DatabaseLoaderTest extends TestCase
         $this->assertSame([], $loader->indexes(), 'indexes() should return empty array when indexes section is absent');
     }
 
-    public function test_eloquent_loader_returns_primary_key_from_table_yaml(): void
+    #[Test]
+    public function eloquent_loader_returns_primary_key_from_table_yaml(): void
     {
         // Given — table.yaml with explicit primary_key
         $this->writeYaml($this->tmpDir.'/products/table.yaml', [
@@ -194,7 +200,8 @@ class DatabaseLoaderTest extends TestCase
         $this->assertSame('code', $loader->primaryKey(), 'primaryKey() should return the value from table.yaml');
     }
 
-    public function test_eloquent_loader_returns_default_primary_key_when_not_specified(): void
+    #[Test]
+    public function eloquent_loader_returns_default_primary_key_when_not_specified(): void
     {
         // Given — table.yaml without primary_key field
         $loader = new EloquentLoader(
@@ -206,18 +213,25 @@ class DatabaseLoaderTest extends TestCase
         $this->assertSame('id', $loader->primaryKey(), 'primaryKey() should default to "id" when not specified');
     }
 
-    public function test_eloquent_loader_returns_version_from_resolver(): void
+    #[Test]
+    public function eloquent_loader_returns_version_from_resolver(): void
     {
+        // Given: the resolver says v2.0.0
         $loader = new EloquentLoader(
             query: ProductModel::query(),
             tableDirectory: $this->tmpDir.'/products',
             resolver: new StaticVersionResolver('v2.0.0'),
         );
 
-        $this->assertSame('v2.0.0', $loader->version(), 'version() should return the version resolved by the resolver');
+        // When
+        $version = $loader->version();
+
+        // Then
+        $this->assertSame('v2.0.0', $version, 'version() should return the version resolved by the resolver');
     }
 
-    public function test_eloquent_loader_with_query_scope(): void
+    #[Test]
+    public function eloquent_loader_with_query_scope(): void
     {
         // Given: a query scoped to country=JP
         $loader = new EloquentLoader(
@@ -236,7 +250,8 @@ class DatabaseLoaderTest extends TestCase
     // QueryBuilderLoader
     // =========================================================================
 
-    public function test_query_builder_loader_yields_all_records(): void
+    #[Test]
+    public function query_builder_loader_yields_all_records(): void
     {
         // Given: a products table with 3 records
         $loader = new QueryBuilderLoader(
@@ -253,7 +268,8 @@ class DatabaseLoaderTest extends TestCase
         $this->assertSame('Widget A', $records[0]['name'], 'First record should be Widget A');
     }
 
-    public function test_query_builder_loader_returns_columns_from_table_yaml(): void
+    #[Test]
+    public function query_builder_loader_returns_columns_from_table_yaml(): void
     {
         // Given
         $loader = new QueryBuilderLoader(
@@ -269,7 +285,8 @@ class DatabaseLoaderTest extends TestCase
         );
     }
 
-    public function test_query_builder_loader_returns_indexes_from_table_yaml(): void
+    #[Test]
+    public function query_builder_loader_returns_indexes_from_table_yaml(): void
     {
         // Given
         $this->writeYaml($this->tmpDir.'/products/table.yaml', [
@@ -291,7 +308,8 @@ class DatabaseLoaderTest extends TestCase
         );
     }
 
-    public function test_query_builder_loader_returns_primary_key_from_table_yaml(): void
+    #[Test]
+    public function query_builder_loader_returns_primary_key_from_table_yaml(): void
     {
         // Given — table.yaml with explicit primary_key
         $this->writeYaml($this->tmpDir.'/products/table.yaml', [
@@ -307,7 +325,8 @@ class DatabaseLoaderTest extends TestCase
         $this->assertSame('sku', $loader->primaryKey(), 'primaryKey() should return the value from table.yaml');
     }
 
-    public function test_query_builder_loader_returns_default_primary_key_when_not_specified(): void
+    #[Test]
+    public function query_builder_loader_returns_default_primary_key_when_not_specified(): void
     {
         // Given — table.yaml without primary_key field
         $loader = new QueryBuilderLoader(
@@ -319,18 +338,25 @@ class DatabaseLoaderTest extends TestCase
         $this->assertSame('id', $loader->primaryKey(), 'primaryKey() should default to "id" when not specified');
     }
 
-    public function test_query_builder_loader_returns_version_from_resolver(): void
+    #[Test]
+    public function query_builder_loader_returns_version_from_resolver(): void
     {
+        // Given: the resolver says v3.0.0
         $loader = new QueryBuilderLoader(
             query: $this->application()['db']->table('products'),
             tableDirectory: $this->tmpDir.'/products',
             resolver: new StaticVersionResolver('v3.0.0'),
         );
 
-        $this->assertSame('v3.0.0', $loader->version(), 'version() should return the version resolved by the resolver');
+        // When
+        $version = $loader->version();
+
+        // Then
+        $this->assertSame('v3.0.0', $version, 'version() should return the version resolved by the resolver');
     }
 
-    public function test_query_builder_loader_with_where_clause(): void
+    #[Test]
+    public function query_builder_loader_with_where_clause(): void
     {
         // Given: query with price > 150
         $loader = new QueryBuilderLoader(

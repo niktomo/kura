@@ -5,15 +5,12 @@ declare(strict_types=1);
 namespace Kura\Tests\Unit\Index;
 
 use Kura\Index\IndexBuilder;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Feature: Build index entries from records
- *
- * Given a set of records and index definitions,
- * When building indexes,
- * Then sorted [[value, [ids]], ...] entries should be produced,
- * with optional chunk splitting.
+ * IndexBuilder turns records and index definitions into sorted [[value, [ids]], ...]
+ * entries, optionally split into chunks.
  */
 class IndexBuilderTest extends TestCase
 {
@@ -36,15 +33,16 @@ class IndexBuilderTest extends TestCase
     // Single column index (non-unique)
     // =========================================================================
 
-    public function test_build_single_column_index(): void
+    #[Test]
+    public function build_single_column_index(): void
     {
-        // Given records with 'country' column
+        // Arrange records with 'country' column
         $builder = new IndexBuilder('id');
 
-        // When building a non-unique index on 'country'
+        // Act building a non-unique index on 'country'
         $result = $builder->buildColumn($this->records, 'country');
 
-        // Then entries should be sorted by value and contain correct IDs
+        // Assert entries should be sorted by value and contain correct IDs
         $this->assertSame(
             [
                 ['DE', [4]],
@@ -56,7 +54,8 @@ class IndexBuilderTest extends TestCase
         );
     }
 
-    public function test_build_index_values_sorted_ascending(): void
+    #[Test]
+    public function build_index_values_sorted_ascending(): void
     {
         $builder = new IndexBuilder('id');
 
@@ -66,7 +65,8 @@ class IndexBuilderTest extends TestCase
         $this->assertSame([100, 200, 500, 700], $values, 'Index values should be sorted in ascending order');
     }
 
-    public function test_build_index_groups_duplicate_values(): void
+    #[Test]
+    public function build_index_groups_duplicate_values(): void
     {
         $builder = new IndexBuilder('id');
 
@@ -90,7 +90,8 @@ class IndexBuilderTest extends TestCase
     // Chunk splitting
     // =========================================================================
 
-    public function test_chunk_splits_by_unique_value_count(): void
+    #[Test]
+    public function chunk_splits_by_unique_value_count(): void
     {
         $builder = new IndexBuilder('id');
 
@@ -100,7 +101,8 @@ class IndexBuilderTest extends TestCase
         $this->assertCount(2, $chunks, 'Should produce 2 chunks for 4 unique values with chunk_size=2');
     }
 
-    public function test_chunk_entries_are_sorted_within_chunk(): void
+    #[Test]
+    public function chunk_entries_are_sorted_within_chunk(): void
     {
         $builder = new IndexBuilder('id');
 
@@ -115,7 +117,8 @@ class IndexBuilderTest extends TestCase
         $this->assertSame([500, 700], $values1, 'Second chunk should contain next 2 values in order');
     }
 
-    public function test_chunk_meta_has_correct_min_max(): void
+    #[Test]
+    public function chunk_meta_has_correct_min_max(): void
     {
         $builder = new IndexBuilder('id');
 
@@ -127,7 +130,8 @@ class IndexBuilderTest extends TestCase
         $this->assertSame(700, $chunks[1]['max'], 'Second chunk max should be 700');
     }
 
-    public function test_no_chunking_when_chunk_size_exceeds_unique_values(): void
+    #[Test]
+    public function no_chunking_when_chunk_size_exceeds_unique_values(): void
     {
         $builder = new IndexBuilder('id');
 
@@ -137,7 +141,8 @@ class IndexBuilderTest extends TestCase
         $this->assertCount(1, $chunks, 'Should produce 1 chunk when chunk_size exceeds unique value count');
     }
 
-    public function test_chunk_preserves_all_ids(): void
+    #[Test]
+    public function chunk_preserves_all_ids(): void
     {
         $builder = new IndexBuilder('id');
 
@@ -159,7 +164,8 @@ class IndexBuilderTest extends TestCase
     // Build all indexes from definitions
     // =========================================================================
 
-    public function test_build_all_creates_indexes_for_each_definition(): void
+    #[Test]
+    public function build_all_creates_indexes_for_each_definition(): void
     {
         $builder = new IndexBuilder('id');
 
@@ -174,7 +180,8 @@ class IndexBuilderTest extends TestCase
         $this->assertArrayHasKey('category', $result, 'Should create index for category');
     }
 
-    public function test_build_all_composite_auto_creates_single_column_indexes(): void
+    #[Test]
+    public function build_all_composite_auto_creates_single_column_indexes(): void
     {
         $builder = new IndexBuilder('id');
 
@@ -193,7 +200,8 @@ class IndexBuilderTest extends TestCase
     // Empty records
     // =========================================================================
 
-    public function test_build_column_with_empty_records(): void
+    #[Test]
+    public function build_column_with_empty_records(): void
     {
         $builder = new IndexBuilder('id');
 
@@ -210,7 +218,8 @@ class IndexBuilderTest extends TestCase
     // Composite index building
     // =========================================================================
 
-    public function test_build_composite_indexes_returns_hashmap(): void
+    #[Test]
+    public function build_composite_indexes_returns_hashmap(): void
     {
         $builder = new IndexBuilder('id');
 
@@ -230,7 +239,8 @@ class IndexBuilderTest extends TestCase
         $this->assertSame([5], $map['US|A'], 'US|A should map to ID 5');
     }
 
-    public function test_build_composite_indexes_skips_single_column_definitions(): void
+    #[Test]
+    public function build_composite_indexes_skips_single_column_definitions(): void
     {
         $builder = new IndexBuilder('id');
 
@@ -243,7 +253,8 @@ class IndexBuilderTest extends TestCase
         $this->assertSame([], $result, 'Single column definitions should not produce composite indexes');
     }
 
-    public function test_build_composite_indexes_skips_null_values(): void
+    #[Test]
+    public function build_composite_indexes_skips_null_values(): void
     {
         $builder = new IndexBuilder('id');
 
@@ -264,7 +275,8 @@ class IndexBuilderTest extends TestCase
         $this->assertSame([1], $map['JP|A'], 'Only complete records should be in composite index');
     }
 
-    public function test_build_composite_indexes_with_empty_records(): void
+    #[Test]
+    public function build_composite_indexes_with_empty_records(): void
     {
         $builder = new IndexBuilder('id');
 
@@ -277,7 +289,8 @@ class IndexBuilderTest extends TestCase
         $this->assertSame([], $result, 'Empty records should return empty composite indexes');
     }
 
-    public function test_build_composite_indexes_with_no_definitions(): void
+    #[Test]
+    public function build_composite_indexes_with_no_definitions(): void
     {
         $builder = new IndexBuilder('id');
 
@@ -290,7 +303,8 @@ class IndexBuilderTest extends TestCase
     // Null values in column
     // =========================================================================
 
-    public function test_null_values_are_excluded_from_index(): void
+    #[Test]
+    public function null_values_are_excluded_from_index(): void
     {
         $builder = new IndexBuilder('id');
 

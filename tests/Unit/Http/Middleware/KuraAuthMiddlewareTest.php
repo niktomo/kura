@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Kura\Http\Middleware\KuraAuthMiddleware;
 use Kura\KuraConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -34,8 +35,9 @@ class KuraAuthMiddlewareTest extends TestCase
         yield 'トークン一致' => ['secret', 'secret', 200];
     }
 
+    #[Test]
     #[DataProvider('requests')]
-    public function test_only_requests_with_the_configured_token_pass(mixed $configuredToken, ?string $bearer, int $expectedStatus): void
+    public function only_requests_with_the_configured_token_pass(mixed $configuredToken, ?string $bearer, int $expectedStatus): void
     {
         // Act
         $response = $this->handle($configuredToken, $bearer);

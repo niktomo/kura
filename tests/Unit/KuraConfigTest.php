@@ -10,6 +10,7 @@ use Kura\KuraConfig;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class KuraConfigTest extends TestCase
@@ -26,7 +27,8 @@ class KuraConfigTest extends TestCase
     // Scalars
     // -------------------------------------------------------------------------
 
-    public function test_string_returns_the_configured_value_or_the_default(): void
+    #[Test]
+    public function string_returns_the_configured_value_or_the_default(): void
     {
         // Arrange
         $config = $this->config(['prefix' => 'app']);
@@ -45,8 +47,9 @@ class KuraConfigTest extends TestCase
         yield 'env() から来る数字の文字列' => ['120'];
     }
 
+    #[Test]
     #[DataProvider('integers')]
-    public function test_integer_accepts_ints_and_digit_strings(mixed $value): void
+    public function integer_accepts_ints_and_digit_strings(mixed $value): void
     {
         // Arrange
         $config = $this->config(['lock_ttl' => $value]);
@@ -58,7 +61,8 @@ class KuraConfigTest extends TestCase
         $this->assertSame(120, $lockTtl, 'int と数字だけの文字列は整数として読めること');
     }
 
-    public function test_nullable_string_returns_null_when_unset(): void
+    #[Test]
+    public function nullable_string_returns_null_when_unset(): void
     {
         // Arrange
         $config = $this->config(['rebuild' => ['queue' => ['connection' => 'redis']]]);
@@ -81,8 +85,9 @@ class KuraConfigTest extends TestCase
         yield "'false'" => ['false', false];
     }
 
+    #[Test]
     #[DataProvider('booleans')]
-    public function test_boolean_accepts_bools_and_their_common_spellings(mixed $value, bool $expected): void
+    public function boolean_accepts_bools_and_their_common_spellings(mixed $value, bool $expected): void
     {
         // Arrange
         $config = $this->config(['warm' => ['enabled' => $value]]);
@@ -109,8 +114,9 @@ class KuraConfigTest extends TestCase
     /**
      * @param  array<string, mixed>  $kura
      */
+    #[Test]
     #[DataProvider('invalidValues')]
-    public function test_a_value_of_the_wrong_type_is_rejected_with_its_key(string $method, array $kura, string $message): void
+    public function a_value_of_the_wrong_type_is_rejected_with_its_key(string $method, array $kura, string $message): void
     {
         // Arrange
         $config = $this->config($kura);
@@ -134,7 +140,8 @@ class KuraConfigTest extends TestCase
     // TTL
     // -------------------------------------------------------------------------
 
-    public function test_ttl_keeps_the_known_keys_as_integers(): void
+    #[Test]
+    public function ttl_keeps_the_known_keys_as_integers(): void
     {
         // Arrange
         $config = $this->config(['ttl' => ['pks' => 3600, 'record' => '4800', 'pks_jitter' => 600, 'meta' => 1]]);
@@ -146,7 +153,8 @@ class KuraConfigTest extends TestCase
         $this->assertSame(['pks' => 3600, 'record' => 4800, 'pks_jitter' => 600], $ttl, '既知のキーだけが整数として返り、未知のキーは無視されること');
     }
 
-    public function test_ttl_rejects_a_non_integer_entry_with_its_key(): void
+    #[Test]
+    public function ttl_rejects_a_non_integer_entry_with_its_key(): void
     {
         // Arrange
         $config = $this->config(['ttl' => ['pks' => 'one hour']]);
@@ -163,7 +171,8 @@ class KuraConfigTest extends TestCase
     // Per-table settings
     // -------------------------------------------------------------------------
 
-    public function test_table_settings_are_split_into_ttls_and_primary_keys(): void
+    #[Test]
+    public function table_settings_are_split_into_ttls_and_primary_keys(): void
     {
         // Arrange
         $config = $this->config(['tables' => [
@@ -194,8 +203,9 @@ class KuraConfigTest extends TestCase
     /**
      * @param  array<string, mixed>  $kura
      */
+    #[Test]
     #[DataProvider('invalidTables')]
-    public function test_malformed_table_settings_are_rejected_with_their_key(array $kura, string $message): void
+    public function malformed_table_settings_are_rejected_with_their_key(array $kura, string $message): void
     {
         // Arrange
         $config = $this->config($kura);
@@ -212,7 +222,8 @@ class KuraConfigTest extends TestCase
     // Rebuild callback
     // -------------------------------------------------------------------------
 
-    public function test_rebuild_callback_is_null_when_unset(): void
+    #[Test]
+    public function rebuild_callback_is_null_when_unset(): void
     {
         // Arrange
         $config = $this->config([]);
@@ -221,7 +232,8 @@ class KuraConfigTest extends TestCase
         $this->assertNull($config->rebuildCallback(), 'コールバック未設定なら null が返ること');
     }
 
-    public function test_rebuild_callback_receives_the_repository(): void
+    #[Test]
+    public function rebuild_callback_receives_the_repository(): void
     {
         // Arrange
         $received = [];
@@ -238,7 +250,8 @@ class KuraConfigTest extends TestCase
         $this->assertSame([$repository], $received, '設定したコールバックにリポジトリが渡ること');
     }
 
-    public function test_rebuild_callback_rejects_a_non_callable(): void
+    #[Test]
+    public function rebuild_callback_rejects_a_non_callable(): void
     {
         // Arrange
         $config = $this->config(['rebuild' => ['callback' => 'not_a_function']]);

@@ -13,6 +13,7 @@ use Kura\Store\StoreInterface;
 use Kura\Tests\Support\InMemoryLoader;
 use Kura\Tests\Support\ResolvesApplication;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\Test;
 
 /**
  * Feature: kura:rebuild artisan command
@@ -60,7 +61,8 @@ class RebuildCommandTest extends TestCase
     // Rebuild all tables
     // -------------------------------------------------------------------------
 
-    public function test_rebuild_all_registered_tables(): void
+    #[Test]
+    public function rebuild_all_registered_tables(): void
     {
         // Given: two tables registered
         $manager = $this->manager();
@@ -93,7 +95,8 @@ class RebuildCommandTest extends TestCase
     // Rebuild specific tables
     // -------------------------------------------------------------------------
 
-    public function test_rebuild_specific_table_only(): void
+    #[Test]
+    public function rebuild_specific_table_only(): void
     {
         // Given: two tables registered
         $manager = $this->manager();
@@ -124,7 +127,8 @@ class RebuildCommandTest extends TestCase
     // --reference-version option
     // -------------------------------------------------------------------------
 
-    public function test_rebuild_with_reference_version_option(): void
+    #[Test]
+    public function rebuild_with_reference_version_option(): void
     {
         // Given: a table registered with default version 'v1'
         $manager = $this->manager();
@@ -154,7 +158,8 @@ class RebuildCommandTest extends TestCase
     // No tables registered
     // -------------------------------------------------------------------------
 
-    public function test_rebuild_with_no_tables_shows_warning(): void
+    #[Test]
+    public function rebuild_with_no_tables_shows_warning(): void
     {
         // Given: no tables registered
         // When: running kura:rebuild
@@ -167,7 +172,8 @@ class RebuildCommandTest extends TestCase
     // Rebuild failure
     // -------------------------------------------------------------------------
 
-    public function test_rebuild_failure_returns_failure_exit_code(): void
+    #[Test]
+    public function rebuild_failure_returns_failure_exit_code(): void
     {
         // Given: a loader that throws an exception
         $manager = $this->manager();

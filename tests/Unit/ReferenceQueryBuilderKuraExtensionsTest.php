@@ -9,6 +9,7 @@ use Kura\CacheRepository;
 use Kura\ReferenceQueryBuilder;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -94,7 +95,8 @@ class ReferenceQueryBuilderKuraExtensionsTest extends TestCase
     // orWhereNone — union of records where none of the columns match
     // =========================================================================
 
-    public function test_or_where_none_unions_with_preceding_condition(): void
+    #[Test]
+    public function or_where_none_unions_with_preceding_condition(): void
     {
         // Arrange
         // where('country', 'UK')             → Eve [5]
@@ -118,7 +120,8 @@ class ReferenceQueryBuilderKuraExtensionsTest extends TestCase
         );
     }
 
-    public function test_or_where_none_with_no_preceding_where(): void
+    #[Test]
+    public function or_where_none_with_no_preceding_where(): void
     {
         // Arrange: only orWhereNone — behaves like whereNone
         // None of name or role = 'admin': Bob[2], Carol[3], Eve[5]
@@ -140,7 +143,8 @@ class ReferenceQueryBuilderKuraExtensionsTest extends TestCase
     // orWhereAll — union of records where all columns match
     // =========================================================================
 
-    public function test_or_where_all_unions_with_preceding_condition(): void
+    #[Test]
+    public function or_where_all_unions_with_preceding_condition(): void
     {
         // Arrange
         // where('id', 1)     → Alice [1]
@@ -163,7 +167,8 @@ class ReferenceQueryBuilderKuraExtensionsTest extends TestCase
         );
     }
 
-    public function test_or_where_all_matches_when_all_columns_equal_value(): void
+    #[Test]
+    public function or_where_all_matches_when_all_columns_equal_value(): void
     {
         // Arrange: records where both name and role equal a test value — none exist in dataset
         // but we can verify the union with a known matching condition
@@ -191,7 +196,8 @@ class ReferenceQueryBuilderKuraExtensionsTest extends TestCase
     // orWhereAny — union of records where at least one column matches
     // =========================================================================
 
-    public function test_or_where_any_unions_additional_records(): void
+    #[Test]
+    public function or_where_any_unions_additional_records(): void
     {
         // Arrange
         // where('country', 'UK')           → Eve [5]
@@ -214,7 +220,8 @@ class ReferenceQueryBuilderKuraExtensionsTest extends TestCase
         );
     }
 
-    public function test_or_where_any_with_like_operator(): void
+    #[Test]
+    public function or_where_any_with_like_operator(): void
     {
         // where('id', 99)                         → nobody []
         // orWhereAny(['name','role'], 'like', '%ol%') → name LIKE '%ol%': Carol[3]
@@ -239,7 +246,8 @@ class ReferenceQueryBuilderKuraExtensionsTest extends TestCase
     // orWhereValueBetween — union of records whose [low,high] range contains scalar
     // =========================================================================
 
-    public function test_or_where_value_between_unions_matching_ranges(): void
+    #[Test]
+    public function or_where_value_between_unions_matching_ranges(): void
     {
         // Arrange
         // whereValueBetween(27, ['low','high']) → id=1[20-30], id=4[25-30], id=5[27-27] → [1,4,5]
@@ -265,7 +273,8 @@ class ReferenceQueryBuilderKuraExtensionsTest extends TestCase
     // orWhereValueNotBetween — union of records whose [low,high] range excludes scalar
     // =========================================================================
 
-    public function test_or_where_value_not_between_unions_out_of_range_records(): void
+    #[Test]
+    public function or_where_value_not_between_unions_out_of_range_records(): void
     {
         // whereValueBetween(27, ['low','high'])    → [1,4,5]
         // orWhereValueNotBetween(27, ['low','high']) → NOT (low<=27<=high)
@@ -293,7 +302,8 @@ class ReferenceQueryBuilderKuraExtensionsTest extends TestCase
     // whereIn + composite index acceleration (E2E)
     // =========================================================================
 
-    public function test_where_in_with_and_equality_uses_composite_index(): void
+    #[Test]
+    public function where_in_with_and_equality_uses_composite_index(): void
     {
         // Arrange: dataset with composite index on country|role
         $records = [
@@ -334,7 +344,8 @@ class ReferenceQueryBuilderKuraExtensionsTest extends TestCase
         );
     }
 
-    public function test_where_in_composite_returns_correct_records_without_extra(): void
+    #[Test]
+    public function where_in_composite_returns_correct_records_without_extra(): void
     {
         // Arrange: ensure UK|admin (id=5) is NOT included
         $records = [
