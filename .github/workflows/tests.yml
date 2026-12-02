@@ -13,33 +13,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Laravel 12
-          - php: '8.3'
-            laravel: '12.*'
-            testbench: '^10.0'
-            phpunit: '^12.0'
-          - php: '8.4'
-            laravel: '12.*'
-            testbench: '^10.0'
-            phpunit: '^12.0'
-          # Laravel 13
-          - php: '8.3'
-            laravel: '13.*'
-            testbench: '^11.0'
-            phpunit: '^12.0'
-          - php: '8.4'
-            laravel: '13.*'
-            testbench: '^11.0'
-            phpunit: '^12.0'
+        php: ['8.3', '8.4', '8.5']
 
-    name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}
+    name: PHP ${{ matrix.php }}
 
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -50,21 +32,15 @@ jobs:
           coverage: none
 
       - name: Install dependencies
-        run: |
-          composer require --dev \
-            "orchestra/testbench:${{ matrix.testbench }}" \
-            "phpunit/phpunit:${{ matrix.phpunit }}" \
-            --no-interaction --no-update
-          composer update --with "laravel/framework:${{ matrix.laravel }}" \
-            --prefer-dist --no-interaction
+        run: composer update --prefer-dist --no-interaction
 
       - name: Run Pint
         run: vendor/bin/pint --test
-        if: matrix.php == '8.4' && matrix.laravel == '12.*'
+        if: matrix.php == '8.4'
 
       - name: Run PHPStan
         run: vendor/bin/phpstan analyse --memory-limit=512M
-        if: matrix.php == '8.4' && matrix.laravel == '12.*'
+        if: matrix.php == '8.4'
 
       - name: Run PHPUnit
         run: vendor/bin/phpunit
