@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, 0.9.x]
   pull_request:
-    branches: [main]
+    branches: [main, 0.9.x]
 
 jobs:
   tests:
@@ -14,11 +14,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Laravel 11
+          # Laravel 11. Every Laravel 11 release now has a security advisory, which Composer
+          # refuses to install by default; this job checks compatibility, so it allows them.
           - php: '8.2'
             laravel: '11.*'
             testbench: '^9.0'
             phpunit: '^11.0'
+            allow-insecure: true
           # Laravel 12
           - php: '8.3'
             laravel: '12.*'
@@ -55,6 +57,8 @@ jobs:
           coverage: none
 
       - name: Install dependencies
+        env:
+          COMPOSER_NO_SECURITY_BLOCKING: ${{ matrix.allow-insecure && '1' || '' }}
         run: |
           composer require --dev \
             "orchestra/testbench:${{ matrix.testbench }}" \
