@@ -1,0 +1,8 @@
+# A Laravel application with Laravel Octane, for Kura's end-to-end checks under FrankenPHP.
+FROM dunglas/frankenphp:1-php8.4
+RUN apt-get update && apt-get install -y --no-install-recommends git procps unzip && rm -rf /var/lib/apt/lists/* \
+ && install-php-extensions apcu pcntl zip @composer
+ENV APP_DIR=/srv/app COMPOSER_ALLOW_SUPERUSER=1
+WORKDIR /srv/app
+RUN composer create-project laravel/laravel . --no-interaction --no-progress --prefer-dist \
+ && composer require laravel/octane --no-interaction --no-progress

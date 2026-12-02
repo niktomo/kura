@@ -7,9 +7,10 @@
         "php": "^8.3",
         "ext-apcu": "*",
         "laravel/framework": "^13.0",
-        "symfony/yaml": "^6.0|^7.0"
+        "symfony/yaml": "^6.0|^7.0|^8.0"
     },
     "require-dev": {
+        "laravel/octane": "^2.26",
         "laravel/pint": "^1.18",
         "mockery/mockery": "^1.6",
         "orchestra/testbench": "^11.0",

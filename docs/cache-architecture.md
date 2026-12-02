@@ -590,9 +590,11 @@ Server C  [PHP-FPM]  ←→  APCu (Server C only)   ← independent cache
 
 #### The CLI and queue workers have their own APCu
 
-APCu memory belongs to one PHP process tree. php-fpm shares it across its
-workers, but an artisan command or a queue worker is a separate process with its own APCu: a cache
-built there is never seen by the web server, and a CLI command's APCu is gone when it exits.
+APCu memory belongs to one PHP process tree. php-fpm shares it across its workers, and so do
+Laravel Octane's Swoole and FrankenPHP; RoadRunner starts every worker as its own process, so each of
+its workers has its own APCu (see the README's Laravel Octane section). An artisan command or a queue
+worker is a separate process with its own APCu too: a cache built there is never seen by the web
+server, and a CLI command's APCu is gone when it exits.
 So the cache has to be built by the web server: on demand (`rebuild.strategy = sync` or
 `after_response`) or through the warm endpoint, which `kura:rebuild` calls over HTTP. Kura has no
 queue strategy for this reason (it was removed in 0.12.0).
@@ -787,7 +789,7 @@ Use case: the miss must not wait for a rebuild; works with several web servers t
 - Needs Laravel's `InvokeDeferredCallbacks` middleware, which is in the default middleware since
   Laravel 11. php-fpm sends the response first (`fastcgi_finish_request()`), then runs the
   callbacks. Where the response cannot be sent first, the request waits for the rebuild as with
-  `sync`. Laravel Octane is not yet supported (see the README's Requirements).
+  `sync`. Under Laravel Octane, the worker runs them after it has sent the response.
 - In an artisan command or a queue job, Laravel runs deferred callbacks when it finishes; the cache
   is then built in that process's own APCu, as with `sync`.
 
@@ -858,7 +860,7 @@ Enable in `config/kura.php`:
 ```
 
 `warm.url` must reach the web server on the machine `kura:rebuild` runs on. Leave it unset when the
-server answers at `http://127.0.0.1`; set it for another port (e.g. `http://127.0.0.1:8000`) or
+server answers at `http://127.0.0.1`; set it for another port (`http://127.0.0.1:8000` for Octane) or
 when the server routes by host name. `APP_URL` is not used: through a load balancer it may reach, and
 warm, another server.
 

@@ -86,7 +86,7 @@ return [
      * url:        base URL kura:rebuild calls (default: http://127.0.0.1). It must reach the web
      *             server on the machine kura:rebuild runs on: each server has its own APCu, and a
      *             URL through a load balancer may warm another server. Add the port if the
-     *             server listens on another one (e.g. http://127.0.0.1:8000)
+     *             server listens on another one (e.g. http://127.0.0.1:8000 for Octane)
      * path:       URL path (default: kura/warm)
      * controller: invokable controller for POST /kura/warm
      *             publish with: php artisan vendor:publish --tag=kura-controllers

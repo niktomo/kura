@@ -59,3 +59,29 @@ jobs:
 
       - name: Run PHPUnit
         run: vendor/bin/phpunit
+
+  octane:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - server: swoole
+            dockerfile: Dockerfile
+          - server: roadrunner
+            dockerfile: Dockerfile
+          - server: frankenphp
+            dockerfile: Dockerfile.frankenphp
+
+    # A Laravel application with Kura under `octane:start`, checked from outside over HTTP.
+    name: Octane (${{ matrix.server }})
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the application image
+        run: docker build -t kura-octane -f tests/E2E/Octane/${{ matrix.dockerfile }} tests/E2E/Octane
+
+      - name: Run the end-to-end checks
+        run: docker run --rm -v "$PWD":/kura kura-octane sh /kura/tests/E2E/Octane/run.sh ${{ matrix.server }}
