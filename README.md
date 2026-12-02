@@ -250,7 +250,7 @@ public function boot(): void
 
 ### 4. Build the cache
 
-The cache lives in APCu, which belongs to each web server's PHP processes (php-fpm, Octane, FrankenPHP). It has to be built there: a CLI command, a queue worker or another server has its own APCu, which this web server never reads.
+The cache lives in APCu, which belongs to each web server's PHP processes (php-fpm, for example). It has to be built there: a CLI command, a queue worker or another server has its own APCu, which this web server never reads.
 
 - **On demand (default):** the first query for a table without cache builds it in that request (`rebuild.strategy = 'sync'`), or right after its response (`'after_response'`). Nothing else to set up.
 - **Ahead of traffic:** after a deploy, run `php artisan kura:rebuild` on each web server. The command does not build the cache itself — it asks the web server on the same machine to, through the [warm endpoint](#cache-warming), so enable that first:
@@ -275,7 +275,7 @@ php artisan kura:rebuild stations
 php artisan kura:rebuild --reference-version=v2.0.0
 ```
 
-With several web servers, each one has its own APCu: run the command on every server. Set `KURA_WARM_URL` if the server does not answer at `http://127.0.0.1` (another port, such as `http://127.0.0.1:8000` for Octane, or a host name the web server routes by); not to a URL through the load balancer, which may warm another server.
+With several web servers, each one has its own APCu: run the command on every server. Set `KURA_WARM_URL` if the server does not answer at `http://127.0.0.1` (another port, such as `http://127.0.0.1:8000`, or a host name the web server routes by); not to a URL through the load balancer, which may warm another server.
 
 ### 5. Query
 
@@ -346,7 +346,7 @@ Query
 The rebuild always happens in the web process that found no cache, so the cache lands in the APCu that will read it — also with several servers.
 
 With `rebuild.strategy = 'sync'` (default), the request that finds no cache rebuilds it before responding; requests arriving meanwhile are answered from the Loader.
-With `rebuild.strategy = 'after_response'`, that request is answered from the Loader and the same process rebuilds the table after the response is sent, so no request waits for a rebuild. A table is rebuilt once per request, and not at all if the cache was built in the meantime. It relies on Laravel's `InvokeDeferredCallbacks` middleware (in the default middleware since Laravel 11); where the response cannot be sent first, the request waits as with `sync`.
+With `rebuild.strategy = 'after_response'`, that request is answered from the Loader and the same process rebuilds the table after the response is sent, so no request waits for a rebuild. A table is rebuilt once per request, and not at all if the cache was built in the meantime. It relies on Laravel's `InvokeDeferredCallbacks` middleware (in the default middleware since Laravel 11); where the response cannot be sent first, the request waits as with `sync`. Laravel Octane is not yet supported (see [Requirements](#requirements)).
 With `rebuild.strategy = 'callback'`, you supply a custom callable. Build the cache in the same process (e.g. `app(\Kura\KuraManager::class)->rebuild($repository->table())`): a queue worker's APCu is not the web server's. See [Cache Architecture](docs/cache-architecture.md) for details.
 
 ---
@@ -597,7 +597,7 @@ The warm endpoint rebuilds the APCu cache inside the web server, which is where 
 ],
 ```
 
-Each web server has its own APCu, so `kura:rebuild` calls the web server on its own machine, at `http://127.0.0.1` unless `KURA_WARM_URL` says otherwise, and you run it on every server. `APP_URL` is not used: through a load balancer it may reach, and warm, another server. Set `KURA_WARM_URL` when the server listens on another port (`http://127.0.0.1:8000` for Octane) or routes by host name (a name that resolves to this machine).
+Each web server has its own APCu, so `kura:rebuild` calls the web server on its own machine, at `http://127.0.0.1` unless `KURA_WARM_URL` says otherwise, and you run it on every server. `APP_URL` is not used: through a load balancer it may reach, and warm, another server. Set `KURA_WARM_URL` when the server listens on another port (e.g. `http://127.0.0.1:8000`) or routes by host name (a name that resolves to this machine).
 
 ### Generate a Bearer token
 

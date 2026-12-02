@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `composer.json` requires `laravel/framework` `^13.0`, the requirement the README states, instead of four `illuminate/*` components. Kura already needed the framework — the warm route, the HTTP client of `kura:rebuild`, the middleware that runs `after_response` rebuilds, `app_path()` / `config_path()` — but Composer let it be installed without it, and it then failed at runtime. Laravel applications are not affected.
+- Docs: the 0.12.0 docs used Laravel Octane in examples (the warm URL port, `after_response`), as if it were supported. Octane is not yet supported (see the README's Requirements); the examples no longer name it, and the `after_response` description says so.
 
 ## [0.12.0] - 2026-12-02
 

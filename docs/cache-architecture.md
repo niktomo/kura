@@ -590,7 +590,7 @@ Server C  [PHP-FPM]  ←→  APCu (Server C only)   ← independent cache
 
 #### The CLI and queue workers have their own APCu
 
-APCu memory belongs to one PHP process tree. php-fpm (or Octane / FrankenPHP) shares it across its
+APCu memory belongs to one PHP process tree. php-fpm shares it across its
 workers, but an artisan command or a queue worker is a separate process with its own APCu: a cache
 built there is never seen by the web server, and a CLI command's APCu is gone when it exits.
 So the cache has to be built by the web server: on demand (`rebuild.strategy = sync` or
@@ -785,9 +785,9 @@ Use case: the miss must not wait for a rebuild; works with several web servers t
 - One rebuild per table per request: deferred callbacks with the same name are kept once.
 - `always: true`: the rebuild runs after error responses too.
 - Needs Laravel's `InvokeDeferredCallbacks` middleware, which is in the default middleware since
-  Laravel 11. php-fpm sends the response first (`fastcgi_finish_request()`); Octane and FrankenPHP
-  run the callbacks after sending it. Where the response cannot be sent first, the request waits
-  for the rebuild as with `sync`.
+  Laravel 11. php-fpm sends the response first (`fastcgi_finish_request()`), then runs the
+  callbacks. Where the response cannot be sent first, the request waits for the rebuild as with
+  `sync`. Laravel Octane is not yet supported (see the README's Requirements).
 - In an artisan command or a queue job, Laravel runs deferred callbacks when it finishes; the cache
   is then built in that process's own APCu, as with `sync`.
 
@@ -795,7 +795,7 @@ Use case: the miss must not wait for a rebuild; works with several web servers t
 
 #### strategy: callback
 
-For custom dispatch logic — telemetry, throttling, an Octane task, etc.
+For custom dispatch logic — telemetry, throttling, etc.
 Set `strategy` to `'callback'` and provide a callable in `config/kura.php`:
 
 ```php
@@ -821,7 +821,7 @@ get() / first() — cache miss detected
   └─ Respond from Loader
 
 Latency:  depends on callable implementation
-Use case: telemetry, throttling, Octane tasks, etc.
+Use case: telemetry, throttling, etc.
 ```
 
 ---
@@ -858,7 +858,7 @@ Enable in `config/kura.php`:
 ```
 
 `warm.url` must reach the web server on the machine `kura:rebuild` runs on. Leave it unset when the
-server answers at `http://127.0.0.1`; set it for another port (`http://127.0.0.1:8000` for Octane) or
+server answers at `http://127.0.0.1`; set it for another port (e.g. `http://127.0.0.1:8000`) or
 when the server routes by host name. `APP_URL` is not used: through a load balancer it may reach, and
 warm, another server.
 
