@@ -115,7 +115,6 @@ class ArrayStoreTest extends TestCase
 
     public function test_get_index_returns_stored_entries(): void
     {
-        /** @var list<array{mixed, list<int|string>}> $entries */
         $entries = [['active', [1, 2, 3]], ['inactive', [4]]];
         $this->store->putIndex('users', $this->version, 'status', $entries, 3600);
 
@@ -185,7 +184,6 @@ class ArrayStoreTest extends TestCase
     {
         $this->store->putPks('users', $this->version, [1, 2], 3600);
         $this->store->putRecord('users', $this->version, 1, ['id' => 1], 3600);
-        /** @var list<array{mixed, list<int|string>}> $entries */
         $entries = [['active', [1]]];
         $this->store->putIndex('users', $this->version, 'status', $entries, 3600);
 

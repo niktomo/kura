@@ -58,7 +58,6 @@ class WarmControllerTest extends TestCase
     {
         parent::setUp();
 
-        /** @var KuraManager $manager */
         $manager = $this->application()->make(KuraManager::class);
 
         $manager->register('products', new InMemoryLoader(
@@ -170,7 +169,6 @@ class WarmControllerTest extends TestCase
 
         // Note: Route path is set at boot time, so the original path still works.
         // This test verifies the config value is respected.
-        /** @var string $path */
         $path = $this->application()['config']->get('kura.warm.path');
         $this->assertSame('custom/warm', $path, 'Custom path should be configurable');
     }
@@ -252,7 +250,6 @@ class WarmControllerTest extends TestCase
         Schema::shouldReceive('hasTable')->with('job_batches')->andReturn(true);
         $this->application()['config']->set('kura.rebuild.strategy', 'queue');
 
-        /** @var KuraManager $manager */
         $manager = $this->application()->make(KuraManager::class);
         $manager->register('categories', new InMemoryLoader(
             records: [['id' => 1, 'name' => 'Electronics']],

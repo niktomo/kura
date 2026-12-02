@@ -247,7 +247,6 @@ class IndexBuilderTest extends TestCase
     {
         $builder = new IndexBuilder('id');
 
-        /** @var list<array<string, mixed>> $records */
         $records = [
             ['id' => 1, 'country' => 'JP', 'category' => 'A'],
             ['id' => 2, 'country' => 'US', 'category' => null],
@@ -295,7 +294,6 @@ class IndexBuilderTest extends TestCase
     {
         $builder = new IndexBuilder('id');
 
-        /** @var list<array<string, mixed>> $records */
         $records = [
             ['id' => 1, 'country' => 'JP'],
             ['id' => 2, 'country' => null],

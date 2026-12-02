@@ -225,7 +225,6 @@ class BinarySearchTest extends TestCase
 
     public function test_equal_with_string_values(): void
     {
-        /** @var list<array{string, list<int>}> $entries */
         $entries = [
             ['DE', [5, 7]],
             ['JP', [1, 3, 6]],
@@ -239,7 +238,6 @@ class BinarySearchTest extends TestCase
 
     public function test_greater_than_with_string_values(): void
     {
-        /** @var list<array{string, list<int>}> $entries */
         $entries = [
             ['DE', [5, 7]],
             ['JP', [1, 3, 6]],
@@ -258,7 +256,6 @@ class BinarySearchTest extends TestCase
 
     public function test_operations_on_single_entry(): void
     {
-        /** @var list<array{int, list<int>}> $entries */
         $entries = [[500, [1, 2]]];
 
         $this->assertSame([1, 2], BinarySearch::equal($entries, 500), 'Equal should find single entry');

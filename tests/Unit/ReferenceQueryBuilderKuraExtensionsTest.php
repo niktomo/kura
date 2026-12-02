@@ -296,7 +296,6 @@ class ReferenceQueryBuilderKuraExtensionsTest extends TestCase
     public function test_where_in_with_and_equality_uses_composite_index(): void
     {
         // Arrange: dataset with composite index on country|role
-        /** @var list<array<string, mixed>> $records */
         $records = [
             ['id' => 1, 'country' => 'JP', 'role' => 'admin'],
             ['id' => 2, 'country' => 'US', 'role' => 'user'],
@@ -338,7 +337,6 @@ class ReferenceQueryBuilderKuraExtensionsTest extends TestCase
     public function test_where_in_composite_returns_correct_records_without_extra(): void
     {
         // Arrange: ensure UK|admin (id=5) is NOT included
-        /** @var list<array<string, mixed>> $records */
         $records = [
             ['id' => 1, 'country' => 'JP', 'role' => 'admin'],
             ['id' => 2, 'country' => 'US', 'role' => 'user'],
