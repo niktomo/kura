@@ -5,6 +5,7 @@ namespace Kura;
 use Kura\Index\IndexBuilder;
 use Kura\Loader\LoaderInterface;
 use Kura\Store\StoreInterface;
+use Kura\Support\CompositeKey;
 
 /**
  * Thin data layer over StoreInterface for a single table.
@@ -144,7 +145,7 @@ class CacheRepository
                     if ($skip) {
                         continue;
                     }
-                    $combinedKey = implode('|', $parts);
+                    $combinedKey = CompositeKey::of($parts);
                     $compositeData[$name][$combinedKey] ??= [];
                     $compositeData[$name][$combinedKey][] = $id;
                 }

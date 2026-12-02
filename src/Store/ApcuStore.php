@@ -4,6 +4,13 @@ namespace Kura\Store;
 
 class ApcuStore implements StoreInterface
 {
+    /**
+     * Tokens of the locks this instance holds, keyed by table.
+     *
+     * @var array<string, string>
+     */
+    private array $lockTokens = [];
+
     public function __construct(
         private readonly string $prefix,
     ) {}
@@ -109,12 +116,30 @@ class ApcuStore implements StoreInterface
 
     public function acquireLock(string $table, int $ttl): bool
     {
-        return apcu_add($this->lockKey($table), true, $ttl);
+        $token = bin2hex(random_bytes(16));
+        if (! apcu_add($this->lockKey($table), $token, $ttl)) {
+            return false;
+        }
+
+        $this->lockTokens[$table] = $token;
+
+        return true;
     }
 
+    /**
+     * Deletes the lock only while it still holds this instance's token, so a
+     * process whose lock expired cannot remove a lock another process took
+     * over. The fetch and the delete are two APCu calls: a lock that expires
+     * and is re-acquired in between can still be removed.
+     */
     public function releaseLock(string $table): void
     {
-        apcu_delete($this->lockKey($table));
+        $token = $this->lockTokens[$table] ?? null;
+        unset($this->lockTokens[$table]);
+
+        if ($token !== null && apcu_fetch($this->lockKey($table)) === $token) {
+            apcu_delete($this->lockKey($table));
+        }
     }
 
     public function isLocked(string $table): bool

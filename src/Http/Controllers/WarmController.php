@@ -26,16 +26,19 @@ class WarmController
      */
     public function __invoke(Request $request, KuraManager $manager): JsonResponse
     {
-        /** @var string|null $version */
         $version = $request->query('version');
+        $tablesParam = $request->query('tables');
+
+        if (is_array($version) || is_array($tablesParam)) {
+            return new JsonResponse(['message' => 'The version and tables query parameters must be strings.'], 422);
+        }
+
         $version = ($version !== null && $version !== '') ? $version : null;
 
         if ($version !== null) {
             $manager->setVersionOverride($version);
         }
 
-        /** @var string|null $tablesParam */
-        $tablesParam = $request->query('tables');
         $tables = ($tablesParam !== null && $tablesParam !== '')
             ? explode(',', $tablesParam)
             : $manager->registeredTables();

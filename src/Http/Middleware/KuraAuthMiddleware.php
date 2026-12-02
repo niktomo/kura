@@ -19,10 +19,10 @@ class KuraAuthMiddleware
      */
     public function handle(Request $request, \Closure $next): Response
     {
-        /** @var string $configuredToken */
-        $configuredToken = config('kura.warm.token', '');
+        $configuredToken = config('kura.warm.token');
 
-        if ($configuredToken === '') {
+        // KURA_WARM_TOKEN=null in .env yields null: treat it like an unset token
+        if (! is_string($configuredToken) || $configuredToken === '') {
             return new JsonResponse(
                 ['message' => 'Warm endpoint is not configured. Set kura.warm.token.'],
                 403,
