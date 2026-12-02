@@ -2,6 +2,8 @@
 
 namespace Kura\Index;
 
+use Kura\Support\CompositeKey;
+
 /**
  * Builds index entries from records.
  *
@@ -144,7 +146,7 @@ final class IndexBuilder
                 if ($skip) {
                     continue;
                 }
-                $combinedKey = implode('|', $parts);
+                $combinedKey = CompositeKey::of($parts);
                 $result[$name][$combinedKey] ??= [];
                 $result[$name][$combinedKey][] = $id;
             }

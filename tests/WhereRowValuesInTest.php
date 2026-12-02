@@ -4,9 +4,11 @@ namespace Kura\Tests;
 
 use Kura\CacheProcessor;
 use Kura\CacheRepository;
+use Kura\Index\IndexResolver;
 use Kura\ReferenceQueryBuilder;
 use Kura\Store\ArrayStore;
 use Kura\Tests\Support\InMemoryLoader;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -274,6 +276,83 @@ class WhereRowValuesInTest extends TestCase
         $ids = array_column($result, 'id');
         sort($ids);
         $this->assertSame([1, 5], $ids, 'Should support 3-column tuple matching');
+    }
+
+    // =========================================================================
+    // Values containing the key separator
+    // =========================================================================
+
+    /**
+     * @return iterable<string, array{\Closure(ReferenceQueryBuilder): list<array<string, mixed>>}>
+     */
+    public static function executions(): iterable
+    {
+        yield 'get()' => [static fn (ReferenceQueryBuilder $builder): array => $builder->get()];
+        yield 'cursor()' => [static fn (ReferenceQueryBuilder $builder): array => iterator_to_array($builder->cursor(), false)];
+    }
+
+    /**
+     * @param  \Closure(ReferenceQueryBuilder): list<array<string, mixed>>  $execute
+     */
+    #[DataProvider('executions')]
+    public function test_a_value_containing_the_separator_matches_only_its_own_tuple(\Closure $execute): void
+    {
+        // Given: ('x|y', 'z') and ('x', 'y|z') would both read "x|y|z" if the values were joined with '|'
+        $this->records = [
+            ['id' => 1, 'user_id' => 'x|y', 'item_id' => 'z', 'qty' => 1],
+            ['id' => 2, 'user_id' => 'x', 'item_id' => 'y|z', 'qty' => 1],
+        ];
+        $builder = $this->buildAndQuery()->whereRowValuesIn(['user_id', 'item_id'], [['x', 'y|z']]);
+
+        // When
+        $ids = array_column($execute($builder), 'id');
+
+        // Then
+        $this->assertSame([2], $ids, 'Only the record whose columns equal the tuple must match');
+    }
+
+    /**
+     * @return iterable<string, array{list<array<string, mixed>>}>
+     */
+    public static function conditionsOnBothColumns(): iterable
+    {
+        yield 'equality on each column' => [[
+            ['type' => 'basic', 'column' => 'user_id', 'operator' => '=', 'value' => 'x', 'boolean' => 'and'],
+            ['type' => 'basic', 'column' => 'item_id', 'operator' => '=', 'value' => 'y|z', 'boolean' => 'and'],
+        ]];
+        yield 'row values IN' => [[
+            ['type' => 'rowValuesIn', 'columns' => ['user_id', 'item_id'], 'tuples' => [['x', 'y|z']], 'not' => false, 'boolean' => 'and'],
+        ]];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $wheres
+     */
+    #[DataProvider('conditionsOnBothColumns')]
+    public function test_a_composite_index_returns_only_the_exact_candidates_for_values_containing_the_separator(array $wheres): void
+    {
+        // Given: a composite index on (user_id, item_id) built from values that contain '|'
+        $repo = new CacheRepository(
+            table: 'cart',
+            primaryKey: 'id',
+            store: $this->store,
+            loader: new InMemoryLoader(
+                records: [
+                    ['id' => 1, 'user_id' => 'x|y', 'item_id' => 'z'],
+                    ['id' => 2, 'user_id' => 'x', 'item_id' => 'y|z'],
+                ],
+                columns: ['id' => 'int', 'user_id' => 'string', 'item_id' => 'string'],
+                indexes: [['columns' => ['user_id', 'item_id'], 'unique' => false]],
+            ),
+        );
+        $repo->rebuild();
+        $resolver = new IndexResolver($this->store, 'cart', 'v1', [], ['user_id|item_id']);
+
+        // When
+        $candidates = $resolver->resolveIds($wheres);
+
+        // Then
+        $this->assertSame([2], $candidates, 'The composite index must not return the record whose values only join to the same text');
     }
 
     // =========================================================================
