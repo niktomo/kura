@@ -14,11 +14,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Laravel 11
-          - php: '8.3'
-            laravel: '11.*'
-            testbench: '^9.0'
-            phpunit: '^11.0'
           # Laravel 12
           - php: '8.3'
             laravel: '12.*'
