@@ -408,6 +408,8 @@ return [
     ],
 
     // Rebuild lock TTL (seconds). Set to 1.5–2× the expected Loader execution time.
+    // If a rebuild outlives it, another process may start a second rebuild in parallel.
+    // The first process then leaves the second one's lock in place when it finishes.
     'lock_ttl' => 60,
 
     // Rebuild strategy
