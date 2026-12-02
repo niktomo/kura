@@ -137,7 +137,6 @@ class KuraManager
     {
         $tableConfig = $this->tableConfigs[$table] ?? [];
 
-        /** @var array{pks?: int, record?: int, index?: int, pks_jitter?: int} $ttl */
         $ttl = array_merge($this->defaultTtl, $tableConfig['ttl'] ?? []);
 
         $this->repository($table)->rebuild(

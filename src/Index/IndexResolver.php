@@ -179,7 +179,6 @@ final readonly class IndexResolver
             }
 
             $allMatch = true;
-            /** @var list<list<string>> $valueGroups */
             $valueGroups = [];
             foreach ($cols as $col) {
                 if (! array_key_exists($col, $colValues)) {
@@ -279,7 +278,6 @@ final readonly class IndexResolver
             );
         }
 
-        /** @var array<int|string, true> $idSet */
         $idSet = [];
         foreach ($where['tuples'] as $tuple) {
             $key = implode('|', array_map(strval(...), $tuple));

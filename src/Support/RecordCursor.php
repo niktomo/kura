@@ -175,7 +175,6 @@ class RecordCursor
         }
 
         // Reservoir sampling: keep at most $reservoirSize items
-        /** @var list<array<string, mixed>> $reservoir */
         $reservoir = [];
         $seen = 0;
 

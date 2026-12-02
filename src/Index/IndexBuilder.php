@@ -122,7 +122,6 @@ final readonly class IndexBuilder
             return [];
         }
 
-        /** @var array<string, array<string, list<int|string>>> $result */
         $result = [];
 
         foreach ($records as $record) {
