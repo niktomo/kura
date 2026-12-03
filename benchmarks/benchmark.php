@@ -19,6 +19,7 @@ require_once __DIR__.'/../vendor/autoload.php';
 use Kura\CacheProcessor;
 use Kura\CacheRepository;
 use Kura\Loader\LoaderInterface;
+use Kura\Pagination\LaravelPaginatorFactory;
 use Kura\ReferenceQueryBuilder;
 use Kura\Store\ApcuStore;
 
@@ -97,12 +98,11 @@ function buildRepository(
  */
 function q(CacheRepository $repo, string $table): ReferenceQueryBuilder
 {
-    $store = new ApcuStore(prefix: 'unused');
-
     return new ReferenceQueryBuilder(
         table: $table,
         repository: $repo,
         processor: new CacheProcessor($repo, $repo->store()),
+        paginators: new LaravelPaginatorFactory,
     );
 }
 
