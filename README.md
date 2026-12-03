@@ -552,7 +552,7 @@ Indexes declared: `country`, `price`, `country|category` (composite).
 | `get()` — all records | 436 µs | 3.71 ms | 38.74 ms |
 | Cache build (`rebuild()`) | 3.02 ms | 12.32 ms | 118.24 ms |
 
-Index-accelerated queries (**bold**) are 3–5× faster than full scans at the same dataset size.
+Index-accelerated queries (**bold**) are about 2–4× faster than a full scan at the same dataset size.
 At 100K records, indexed queries respond in under 18 ms; a non-indexed full scan takes ~39 ms.
 
 `orderBy` on an indexed column uses a pre-sorted index walk — no PHP sort needed.

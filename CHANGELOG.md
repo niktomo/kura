@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `benchmarks/benchmark.php` runs to the end again: since 0.11.0 it stopped at the paginate section with a `LogicException`, because it built the query builder without a paginator factory. CI now runs it on a small dataset (1,000 records, 5 iterations) so that it cannot break unnoticed. README (en/ja): index-accelerated queries are about 2–4× faster than a full scan, as the table shows (it said 3–5×).
+
 ### Changed
 - The layer check runs on `deptrac/deptrac` 4 (`composer deptrac`, same rules in `deptrac.yaml`): `qossmic/deptrac`, which it ran on until now, was abandoned when the project moved there. The development dependency `phpmd/phpmd` and `phpmd.xml` are removed: no script or CI job ran them. Nothing changes for applications using Kura.
 
